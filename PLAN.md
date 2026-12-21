@@ -20,9 +20,9 @@ Semua konten yang berbeda antar klien dipusatkan di **satu file konfigurasi** + 
 |---|---|---|
 | **Next.js (App Router, TypeScript, Tailwind) + Static Export** (`output: 'export'`) | Sesuai constraint deploy gratis di GitHub Pages; stack dikuasai user; build menghasilkan file statis cepat & murah | Tidak ada API routes/server actions/SSR. Semua data dinamis harus lewat layanan pihak ketiga (Firebase) langsung dari browser |
 | **Hosting: GitHub Pages + GitHub Actions** | Gratis, cocok untuk static export, mudah direplikasi per klien (1 repo = 1 site) | Perlu penanganan `basePath/assetPrefix` (project pages) dan 404 SPA-like; tidak ada server-side secret |
-| **Database: Firebase Firestore (client SDK)** | Dinamis (RSVP/ucapan/daftar tamu) tanpa backend sendiri; gratis untuk skala kecil | Semua akses dari client => keamanan bergantung pada **Security Rules + Auth + App Check**; butuh desain rules yang ketat |
+| **Database: Firebase Firestore (client SDK)** | Dinamis (RSVP/ucapan/daftar tamu) tanpa backend sendiri; gratis untuk skala kecil | Semua akses dari client => keamanan bergantung pada **Security Rules + Auth**; butuh desain rules yang ketat |
 | **Auth admin: Firebase Auth (Google Sign-in), whitelist email admin via env** | Klien non-teknis familiar dengan Google; tidak perlu kelola password; cocok dengan rules | Hanya 1 metode login (Google). Jika klien butuh email lain, perlu ubah env/rules config |
-| **Anti-spam: Firebase App Check (reCAPTCHA v3) + validasi rules + rate-limit sederhana di client** | Mengurangi spam/bot pada form publik tanpa server | App Check butuh setup di console; reCAPTCHA v3 tidak 100% bebas spam; rate-limit client bukan pengaman utama |
+| **Anti-spam: field honeypot tersembunyi + jeda minimal 30 detik antar kiriman di browser yang sama + validasi rules** | Mengurangi spam/bot pada form publik tanpa server dan tanpa layanan pihak ketiga tambahan | Honeypot/rate-limit client bukan pengaman utama; keamanan tetap pada Rules; payload sampah tetap divalidasi rules |
 | **Satu sumber konfigurasi: `src/config/wedding.ts` + `.env.local` (Firebase & admin path/email)** | Onboarding klien baru cepat (edit 1 file + env); meminimalkan salah ubah | Perlu disiplin: jangan hardcode konten di komponen |
 | **Nama tamu via query `?to=` (decode + escape aman)** | Personalisasi tanpa backend; mudah dibagikan | Nama bisa diubah siapa pun di URL (bukan identitas aman); hanya untuk sapaan, bukan otorisasi |
 | **Halaman admin “tersembunyi” via env path** | UX simpel untuk klien non-teknis (bukan link publik) | **Bukan keamanan** (security by obscurity). Keamanan nyata: Auth + Rules. Path bisa bocor jika repo publik |
@@ -39,7 +39,7 @@ Semua konten yang berbeda antar klien dipusatkan di **satu file konfigurasi** + 
 - **Repo:** `wedding-ilham-diana` → GitHub Pages project site: `https://<username-github>.github.io/wedding-ilham-diana/`. Jadi `NEXT_PUBLIC_BASE_PATH='/wedding-ilham-diana'`.
 - **Custom domain:** direncanakan dann bisa dipakai ke depan; env sudah mendukung perubahan basePath tanpa ubah kode.
 - **Email admin Firebase pertama:** `zahid10223030@student.sttcipasung.ac.id` → dipakai sebagai `NEXT_PUBLIC_ADMIN_EMAIL` **dan** email whitelist di `firestore.rules`. Email admin lain bisa ditambahkan kemudian dengan edit rules (atau custom claim).
-- **App Check:** dipakai **sejak awal** (reCAPTCHA v3). `NEXT_PUBLIC_APPCHECK_SITE_KEY` wajib diset di GitHub Actions Variables sebelum deploy.
+- **Anti-spam form:** honeypot tersembunyi, jeda minimal 30 detik antar kiriman dari browser yang sama (localStorage), dan tombol kirim dinonaktifkan saat proses berjalan.
 - **Template pesan WA:** formal, menyebut **Ilham dan Diana**; default disimpan di `wedding.ts` dengan placeholder `{nama}` dan `{link}`.
 - **Konten awal:** full dummy (tetap struktur final), nanti bisa diubah dinamis lewat `wedding.ts`.
 - **Ucapan & doa:** **semua tampil**, tetapi wajib **pagination** agar tidak lag (bukan dibatasi hanya 50).
@@ -89,7 +89,6 @@ projek_wedding/
 │  │  │  ├─ client.ts              # init Firebase (client-only)
 │  │  │  ├─ auth.ts                # Google sign-in, sign-out, cek admin email
 │  │  │  ├─ firestore.ts           # helper query/add/update
-│  │  │  └─ appcheck.ts            # init App Check (aktif di prod)
 │  │  ├─ utils/
 │  │  │  ├─ guest.ts               # baca & sanitize ?to=
 │  │  │  ├─ date.ts                # format tanggal ID, countdown, ICS
@@ -228,7 +227,7 @@ service cloud.firestore {
 **Catatan penting rules:**
 - Email admin di rules tidak bisa membaca env Next.js, jadi ditaruh eksplisit. Untuk onboarding pertama sudah diisi `zahid10223030@student.sttcipasung.ac.id`. Untuk klien berikutnya, edit daftar email di rules (atau pakai Custom Claim `admin: true` sebagai opsi lanjutan).
 - Rules memvalidasi tipe/panjang/enum (termasuk `guestCount` 1–5) — ini garis pertahanan utama melawan payload sampah.
-- App Check dipakai sejak awal (reCAPTCHA v3) dan di-enforce di console Firebase untuk Firestore/Auth; rules di atas tetap wajib.
+- Anti-spam ringan ada di form (honeypot + jeda 30 detik + tombol disable); rules di atas tetap wajib sebagai garis pertahanan utama.
 
 ### 3.4 Batas kuota gratis (Firebase Spark, untuk ~500 tamu) — estimasi
 Asumsi konservatif 500 tamu, 60% buka undangan, masing-masing beberapa kali buka:
@@ -238,7 +237,6 @@ Asumsi konservatif 500 tamu, 60% buka undangan, masing-masing beberapa kali buka
   Estimasi: 300 RSVP + 200 ucapan + 200 entri guests admin = ~700 writes. Sangat aman.
 - **Firestore storage:** 1 GiB gratis. Teks saja, sangat kecil.
 - **Auth:** gratis untuk Google sign-in (jumlah admin kecil).
-- **App Check:** gratis (reCAPTCHA v3).
 - **Bandwidth/hosting file** ditanggung GitHub Pages, bukan Firebase.
 
 **Mitigasi agar aman di kuota:**
@@ -395,7 +393,6 @@ Satu file yang mengekspor objek `weddingConfig` (typed). Semua komponen membaca 
 - `NEXT_PUBLIC_ADMIN_PATH` (slug jalur admin, mis. `undangan-admin-x7k2`)
 - `NEXT_PUBLIC_BASE_PATH` (untuk GitHub Pages project site, mis. `/nama-repo`; kosong untuk user site/custom domain)
 - `NEXT_PUBLIC_SITE_URL` (URL publik penuh, untuk membangun link undangan)
-- `NEXT_PUBLIC_APPCHECK_SITE_KEY` (reCAPTCHA v3 site key, **wajib sejak awal** sesuai keputusan user)
 
 > Prinsip: konten/visual = `wedding.ts`. Kredensial/identitas deploy/admin = env. Keduanya terdokumentasi di `.env.example`.
 
@@ -409,27 +406,28 @@ Satu file yang mengekspor objek `weddingConfig` (typed). Semua komponen membaca 
 |---|---|
 | **XSS via `?to=`** | Baca `to` dengan `useSearchParams()` di client; **jangan pernah** render sebagai HTML (`dangerouslySetInnerHTML` dilarang untuk nilai ini). Render sebagai teks React biasa. Decode dengan `decodeURIComponent` dalam try/catch, trim, batasi panjang (mis. 80 char), buang karakter kontrol. |
 | **XSS via konten ucapan/RSVP** | Render sebagai teks (React escape default). Jangan pakai `dangerouslySetInnerHTML`. Batasi panjang di form + di Security Rules. |
-| **Spam/bot pada form publik** | Firebase App Check (reCAPTCHA v3) enforced untuk Firestore; validasi ketat di Rules (schema, panjang, enum, serverTimestamp); rate-limit sederhana di client (cooldown submit, disable button); limit query. (Tanpa server, rate limit kuat tidak mungkin; terima risiko sisa.) |
+| **Spam/bot pada form publik** | Field honeypot tersembunyi (diabaikan diam-diam jika terisi); jeda minimal 30 detik antar kiriman dari browser yang sama (localStorage); tombol submit dinonaktifkan saat proses; validasi ketat di Rules (schema, panjang, enum, serverTimestamp); limit query. (Tanpa server, rate limit kuat tidak mungkin; terima risiko sisa.) |
 | **Data RSVP bocor ke publik** | Rules: `rsvps` read hanya admin. |
 | **Ucapan spam/kotor** | Rules batasi panjang; admin bisa `delete`/set `isHidden` (update hanya admin). |
 | **Akses admin oleh orang lain** | Firebase Auth Google sign-in; cek email == `NEXT_PUBLIC_ADMIN_EMAIL` di client (UI gate) **DAN** rules cek email/admin claim (penegak sebenarnya). |
 | **Path admin tersembunyi tapi terbongkar** | Dokumentasikan: ini **hanya penyamaran UX**, bukan keamanan. Keamanan = Auth + Rules. Jangan taruh data sensitif di halaman admin tanpa auth. |
-| **Kunci Firebase “terbuka”** | Normal untuk Firebase web. Keamanan ada di Rules + App Check + pembatasan domain/referrer API key di Google Cloud Console. |
+| **Kunci Firebase “terbuka”** | Normal untuk Firebase web. Keamanan ada di Rules + pembatasan domain/referrer API key di Google Cloud Console. |
 | **Kebocoran data guests** | Koleksi `guests` read/write admin saja; tidak simpan nomor HP. |
 | **Open redirect / link injection** | Link WhatsApp dibangun sebagai `https://wa.me/?text=` + `encodeURIComponent` (tanpa nomor). Link Maps hanya dari config (bukan input user). |
 | **Dependency risk** | Lockfile, audit berkala (`npm audit`), minimal dependency. |
 
 ### 6.2 Keamanan form (client-side)
 - Validasi input (required, max length, enum).
-- Tombol submit disable saat loading + cooldown beberapa detik.
+- Field honeypot tersembunyi; jika terisi, kiriman diabaikan diam-diam.
+- Jeda minimal 30 detik antar kiriman dari browser yang sama (waktu terakhir di `localStorage`, dibungkus try/catch).
+- Tombol submit disable saat loading + masa jeda.
 - Pesan error generik (jangan bocorkan detail internal).
 - Sanitasi whitespace/trim sebelum kirim.
 
-### 6.3 Firebase Auth & App Check
+### 6.3 Firebase Auth
 - Aktifkan provider Google di Firebase Auth.
 - Batasi domain authorized (domain GitHub Pages klien).
-- App Check: daftar reCAPTCHA v3, enforce untuk Firestore **sejak awal**. Di development gunakan debug token.
-- Karena dipakai sejak awal: `NEXT_PUBLIC_APPCHECK_SITE_KEY` wajib diisi sebelum build/deploy. Sediakan flag `NEXT_PUBLIC_APPCHECK_DEBUG` hanya untuk lokal; jangan aktifkan debug di produksi.
+- Perlindungan form ada di honeypot, jeda 30 detik, dan validasi Rules.
 
 ### 6.4 Header/privasi (keterbatasan GitHub Pages)
 - GitHub Pages tidak mendukung custom security headers penuh. Mitigasi utama ada di aplikasi + Firebase Rules.
@@ -471,7 +469,6 @@ Langkah:
 - `NEXT_PUBLIC_ADMIN_PATH`
 - `NEXT_PUBLIC_BASE_PATH` = `/wedding-ilham-diana` (klien pertama; ubah ke kosong saat pindah custom domain).
 - `NEXT_PUBLIC_SITE_URL`
-- `NEXT_PUBLIC_APPCHECK_SITE_KEY`
 
 ### 7.5 Pengaturan repo GitHub Pages
 - Settings → Pages → Source: **GitHub Actions**.
@@ -500,7 +497,6 @@ Gunakan checklist ini setiap kali menduplikasi template untuk klien baru.
 - [ ] Aktifkan **Authentication > Google** provider.
 - [ ] Tambahkan domain GitHub Pages ke Authorized domains (Auth).
 - [ ] Buat Web App di Firebase, salin config ke env (`NEXT_PUBLIC_FIREBASE_*`).
-- [ ] Aktifkan **App Check** (reCAPTCHA v3) sejak awal, daftarkan site key → set `NEXT_PUBLIC_APPCHECK_SITE_KEY`.
 - [ ] Terapkan `firebase/firestore.rules` ke project. Email admin pertama sudah terisi; untuk klien lain ganti/tambah email di rules.
 - [ ] (Opsional) Batasi API key di Google Cloud Console ke domain klien.
 
@@ -522,7 +518,7 @@ Gunakan checklist ini setiap kali menduplikasi template untuk klien baru.
 - [ ] Login admin dengan email klien: bisa lihat ringkasan, unduh CSV, buat link tamu, salin/kirim WA, centang “sudah dikirim”.
 - [ ] Login dengan email bukan admin: ditolak (UI) dan data admin tidak bisa dibaca (Rules).
 - [ ] Cek mobile (Android/iOS) & share link WA.
-- [ ] Cek console: tidak ada error fatal; App Check aktif (wajib).
+- [ ] Cek console: tidak ada error fatal.
 - [ ] Cek ucapan: tampil semua dengan pagination, tidak lag saat discroll/klik “Muat lebih banyak”.
 
 ### E. Serah terima ke klien
@@ -542,7 +538,7 @@ Gunakan checklist ini setiap kali menduplikasi template untuk klien baru.
   - `npm run build` sukses menghasilkan static export (`out/`).
   - `output: 'export'`, `images.unoptimized`, `basePath/assetPrefix` terbaca dari env.
   - `wedding.ts` berisi seluruh data dummy + typed.
-  - `.env.example` mendokumentasikan semua env (termasuk App Check wajib & basePath `/wedding-ilham-diana`).
+  - `.env.example` mendokumentasikan semua env (termasuk basePath `/wedding-ilham-diana`).
   - `fonts.ts` memuat Yellowtail, Fraunces, DM Sans (swap + subset latin) dengan fallback; tidak ada font ke-4.
 - **Peran agent yang cocok:** `general` / implementer setup (Next.js + Tailwind + TS).
 
@@ -594,9 +590,9 @@ Gunakan checklist ini setiap kali menduplikasi template untuk klien baru.
 
 ### Tahap 6 — Keamanan & QA
 - **Tujuan:** Memperkeras keamanan dan memastikan kualitas.
-- **File yang disentuh:** `firebase/firestore.rules`, `src/lib/firebase/appcheck.ts`, komponen form, `guest.ts`, README/notes di PLAN (update bila perlu).
+- **File yang disentuh:** `firebase/firestore.rules`, komponen form, `guest.ts`, README/notes di PLAN (update bila perlu).
 - **Kriteria selesai:**
-  - App Check terpasang sejak awal di produksi (debug token hanya untuk dev).
+  - Honeypot, jeda 30 detik, dan disable tombol submit berfungsi di form RSVP dan ucapan.
   - Rules final diuji skenario: publik bisa create rsvp/wishes valid; publik tidak bisa read rsvps/guests; non-admin tidak bisa read/write admin data; admin bisa.
   - Uji XSS manual: `?to=<img onerror=...>` tampil sebagai teks biasa.
   - Uji form: payload terlalu panjang/field salah ditolak rules.
@@ -627,7 +623,6 @@ Gunakan checklist ini setiap kali menduplikasi template untuk klien baru.
 
 ### Risiko
 1. **Kuota Firestore hari H:** 500 tamu membuka berkali-kali bisa mendekati 50k reads/hari. *Mitigasi (sudah disepakati):* semua ucapan tetap tampil tapi lewat pagination 10/ halaman, tanpa realtime listener, cache sesi.
-2. **App Check sejak awal:** butuh reCAPTCHA key & setup console per klien; salah konfigurasi bisa memblokir request (termasuk RSVP). *Mitigasi:* env wajib + validasi saat QA; debug token khusus dev; pastikan domain production terdaftar.
 3. **Email admin di Rules hardcoded:** sudah diisi untuk klien pertama, tapi harus diedit/tambah per klien berikutnya. *Mitigasi:* checklist onboarding; opsi lanjutan custom claim.
 4. **Path admin “tersembunyi” bukan keamanan:** bisa bocor lewat bundle JS. *Mitigasi:* tegaskan di dokumen; kunci data dengan Auth+Rules.
 5. **GitHub Pages basePath:** salah set menyebabkan asset 404. *Mitigasi:* satu env `NEXT_PUBLIC_BASE_PATH`, uji build dengan basePath.
@@ -639,10 +634,9 @@ Gunakan checklist ini setiap kali menduplikasi template untuk klien baru.
 ### Pertanyaan terbuka (sisa; tidak menghalangi mulai build)
 1. **Username GitHub** pemilik repo `wedding-ilham-diana` — dipakai untuk `NEXT_PUBLIC_SITE_URL` final.
 2. **Slug admin unik** (`NEXT_PUBLIC_ADMIN_PATH`) — sarankan string acak pendek, mis. `rsvp-ilham-diana-x7k2`; bisa diganti kapan saja sebelum deploy.
-3. **Site key reCAPTCHA v3** untuk App Check project Firebase pertama — perlu dibuat di Google reCAPTCHA & Firebase saat setup.
 4. **Konten dummy "Ilham & Diana"**: tanggal/lokasi/rekening/foto dummy boleh pakai nilai contoh dulu? (iya sesuai keputusan "full dummy").
 
-> Sudah diputuskan: repo `wedding-ilham-diana`, basePath `/wedding-ilham-diana`, email admin `zahid10223030@student.sttcipasung.ac.id`, App Check sejak awal, pesan WA formal menyebut Ilham & Diana, full dummy, ucapan langsung tampil + pagination, RSVP 1–5 orang, 3 font (Yellowtail/Fraunces/DM Sans) via `fonts.ts`, custom domain didukung ke depan.
+> Sudah diputuskan: repo `wedding-ilham-diana`, basePath `/wedding-ilham-diana`, email admin `zahid10223030@student.sttcipasung.ac.id`, perlindungan form via honeypot + jeda 30 detik + Rules, pesan WA formal menyebut Ilham & Diana, full dummy, ucapan langsung tampil + pagination, RSVP 1–5 orang, 3 font (Yellowtail/Fraunces/DM Sans) via `fonts.ts`, custom domain didukung ke depan.
 
 ### Definisi “selesai” proyek (MVP)
 - Semua section tampil dari config dummy.

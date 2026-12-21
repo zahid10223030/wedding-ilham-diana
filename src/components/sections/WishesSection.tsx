@@ -14,8 +14,12 @@ export function WishesSection() {
   const { items, loading, loadingMore, hasMore, error, loadMore, refresh } = usePaginatedWishes();
   const [name, setName] = useState("");
   const [message, setMessage] = useState("");
+  const [honeypot, setHoneypot] = useState("");
   const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [cooldown, setCooldown] = useState(0);
+
+  const cooldownSeconds = 30;
+  const lastSubmitKey = "wedding-wish-last-submit";
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -26,16 +30,33 @@ export function WishesSection() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (status === "loading" || cooldown > 0) return;
+    if (honeypot) return;
     if (!name.trim() || !message.trim() || message.trim().length > 500) {
       setStatus("error");
+      return;
+    }
+    let remaining = 0;
+    try {
+      const lastSubmit = Number(window.localStorage.getItem(lastSubmitKey) ?? 0);
+      remaining = Math.max(0, Math.ceil((lastSubmit + cooldownSeconds * 1000 - Date.now()) / 1000));
+    } catch {
+      remaining = 0;
+    }
+    if (remaining > 0) {
+      setCooldown(remaining);
       return;
     }
     setStatus("loading");
     try {
       await submitWish({ name: name.trim(), message: message.trim() });
       setMessage("");
+      try {
+        window.localStorage.setItem(lastSubmitKey, String(Date.now()));
+      } catch {
+        // localStorage tidak tersedia; kiriman tetap berhasil.
+      }
       setStatus("success");
-      setCooldown(5);
+      setCooldown(cooldownSeconds);
       await refresh();
     } catch {
       setStatus("error");
@@ -45,6 +66,16 @@ export function WishesSection() {
   return (
     <Section eyebrow="Doa & harapan" title="Ucapan & Doa">
       <form onSubmit={handleSubmit} className="surface-card space-y-5">
+        <input
+          type="text"
+          name="website"
+          value={honeypot}
+          onChange={(e) => setHoneypot(e.target.value)}
+          tabIndex={-1}
+          autoComplete="off"
+          aria-hidden="true"
+          className="absolute -left-[9999px] h-0 w-0 opacity-0"
+        />
         <Field label="Nama Anda">
           <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="Nama pengirim" required />
         </Field>

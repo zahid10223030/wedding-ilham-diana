@@ -1,7 +1,6 @@
 "use client";
 
-import { getApp, getApps, initializeApp, type FirebaseApp } from "firebase/app";
-import { initializeAppCheck, ReCaptchaV3Provider } from "firebase/app-check";
+import { getApp, getApps, initializeApp } from "firebase/app";
 import { getAuth, type Auth } from "firebase/auth";
 import { getFirestore, type Firestore } from "firebase/firestore";
 
@@ -15,38 +14,8 @@ const firebaseConfig = {
   measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID ?? "",
 };
 
-let appCheckInitialized = false;
-
-function ensureAppCheck(app: FirebaseApp): void {
-  if (appCheckInitialized || typeof window === "undefined") return;
-  appCheckInitialized = true;
-
-  const siteKey = process.env.NEXT_PUBLIC_APPCHECK_SITE_KEY;
-  if (!siteKey) {
-    if (process.env.NODE_ENV !== "production") {
-      console.warn("[App Check] NEXT_PUBLIC_APPCHECK_SITE_KEY belum diset.");
-    }
-    return;
-  }
-
-  if (process.env.NEXT_PUBLIC_APPCHECK_DEBUG === "1" && window.location.hostname === "localhost") {
-    (globalThis as typeof globalThis & { FIREBASE_APPCHECK_DEBUG_TOKEN?: boolean }).FIREBASE_APPCHECK_DEBUG_TOKEN = true;
-  }
-
-  try {
-    initializeAppCheck(app, {
-      provider: new ReCaptchaV3Provider(siteKey),
-      isTokenAutoRefreshEnabled: true,
-    });
-  } catch (error) {
-    console.warn("[App Check] gagal inisialisasi:", error);
-  }
-}
-
-export function getFirebaseApp(): FirebaseApp {
-  const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
-  ensureAppCheck(app);
-  return app;
+export function getFirebaseApp() {
+  return getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 }
 
 export function getDb(): Firestore {

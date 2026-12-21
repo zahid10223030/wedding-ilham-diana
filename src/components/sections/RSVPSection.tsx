@@ -14,8 +14,12 @@ export function RSVPSection({ guestName }: { guestName: string }) {
   const [attendance, setAttendance] = useState<Attendance>("hadir");
   const [guestCount, setGuestCount] = useState(1);
   const [message, setMessage] = useState("");
+  const [honeypot, setHoneypot] = useState("");
   const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [cooldown, setCooldown] = useState(0);
+
+  const cooldownSeconds = 30;
+  const lastSubmitKey = "wedding-rsvp-last-submit";
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -26,6 +30,7 @@ export function RSVPSection({ guestName }: { guestName: string }) {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (status === "loading" || cooldown > 0) return;
+    if (honeypot) return;
     const cleanName = name.trim();
     if (cleanName.length < 1 || cleanName.length > 80) {
       setStatus("error");
@@ -35,12 +40,28 @@ export function RSVPSection({ guestName }: { guestName: string }) {
       setStatus("error");
       return;
     }
+    let remaining = 0;
+    try {
+      const lastSubmit = Number(window.localStorage.getItem(lastSubmitKey) ?? 0);
+      remaining = Math.max(0, Math.ceil((lastSubmit + cooldownSeconds * 1000 - Date.now()) / 1000));
+    } catch {
+      remaining = 0;
+    }
+    if (remaining > 0) {
+      setCooldown(remaining);
+      return;
+    }
     setStatus("loading");
     try {
       await submitRsvp({ name: cleanName, attendance, guestCount, message: message.trim() });
       setStatus("success");
       setMessage("");
-      setCooldown(5);
+      try {
+        window.localStorage.setItem(lastSubmitKey, String(Date.now()));
+      } catch {
+        // localStorage tidak tersedia; kiriman tetap berhasil.
+      }
+      setCooldown(cooldownSeconds);
     } catch {
       setStatus("error");
     }
@@ -52,6 +73,16 @@ export function RSVPSection({ guestName }: { guestName: string }) {
   return (
     <Section eyebrow="Kehadiran" title="Konfirmasi RSVP">
       <form onSubmit={handleSubmit} className="surface-card space-y-5">
+        <input
+          type="text"
+          name="website"
+          value={honeypot}
+          onChange={(e) => setHoneypot(e.target.value)}
+          tabIndex={-1}
+          autoComplete="off"
+          aria-hidden="true"
+          className="absolute -left-[9999px] h-0 w-0 opacity-0"
+        />
         <Field label="Nama Anda">
           <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="Nama lengkap" required />
         </Field>

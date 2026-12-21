@@ -7,12 +7,12 @@ Template undangan pernikahan statis (Next.js App Router + TypeScript + Tailwind)
 - Semua konten yang berbeda antar klien ada di `src/config/wedding.ts`.
 - Semua identitas deploy/admin ada di environment variable (lihat `.env.example`).
 - Tidak ada API routes, server actions, atau SSR. `output: 'export'`.
-- Halaman admin **bukan** link publik; keamanan nyata ada di Firebase Auth + Security Rules + App Check.
+- Halaman admin **bukan** link publik; keamanan nyata ada di Firebase Auth + Security Rules.
 
 ## Jalankan lokal
 ```bash
 npm install
-cp .env.example .env.local   # isi nilai Firebase & App Check jika ingin mencoba fitur dinamis
+cp .env.example .env.local   # isi nilai Firebase jika ingin mencoba fitur dinamis
 npm run dev
 ```
 
@@ -31,7 +31,7 @@ npm run typecheck
 3. Push ke branch `main`. Workflow `.github/workflows/deploy-pages.yml` akan build & deploy otomatis.
 
 ## Firebase (sekali per klien)
-- Aktifkan Firestore, Authentication → Google, dan App Check (reCAPTCHA v3).
+- Aktifkan Firestore dan Authentication → Google.
 - Tambahkan domain GitHub Pages ke Authorized Domains di Firebase Auth.
 - Terapkan `firebase/firestore.rules` di Firebase Console.
 - Ganti email admin di rules untuk klien baru.
