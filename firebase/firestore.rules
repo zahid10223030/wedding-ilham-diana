@@ -1,0 +1,67 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email in [
+          "zahid10223030@student.sttcipasung.ac.id"
+        ];
+    }
+
+    function isString(value, min, max) {
+      return value is string && value.size() >= min && value.size() <= max;
+    }
+
+    match /rsvps/{id} {
+      allow read: if isAdmin();
+      allow create: if
+        request.resource.data.keys().hasOnly(['name', 'attendance', 'guestCount', 'message', 'createdAt'])
+        && isString(request.resource.data.name, 1, 80)
+        && request.resource.data.attendance in ['hadir', 'tidak_hadir', 'ragu']
+        && request.resource.data.guestCount is int
+        && request.resource.data.guestCount >= 1
+        && request.resource.data.guestCount <= 5
+        && (!('message' in request.resource.data) || isString(request.resource.data.message, 0, 500))
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /wishes/{id} {
+      allow read: if resource.data.isHidden != true || isAdmin();
+      allow create: if
+        request.resource.data.keys().hasOnly(['name', 'message', 'createdAt', 'isHidden'])
+        && isString(request.resource.data.name, 1, 80)
+        && isString(request.resource.data.message, 1, 500)
+        && request.resource.data.isHidden == false
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if isAdmin();
+    }
+
+    match /guests/{id} {
+      allow read: if isAdmin();
+      allow create: if
+        isAdmin()
+        && request.resource.data.keys().hasOnly(['name', 'sent', 'createdAt', 'updatedAt'])
+        && isString(request.resource.data.name, 1, 100)
+        && request.resource.data.sent is bool
+        && request.resource.data.sent == false
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if
+        isAdmin()
+        && request.resource.data.keys().hasOnly(['name', 'sent', 'createdAt', 'updatedAt'])
+        && isString(request.resource.data.name, 1, 100)
+        && request.resource.data.sent is bool;
+      allow delete: if isAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

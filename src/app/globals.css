@@ -1,0 +1,80 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  @apply bg-night text-cream font-body antialiased;
+  min-height: 100vh;
+}
+
+::selection {
+  background: #c48a4a;
+  color: #14110f;
+}
+
+@layer components {
+  .section-shell {
+    @apply mx-auto w-full max-w-3xl px-5 py-16 sm:py-20;
+  }
+
+  .section-title {
+    @apply font-display text-2xl font-medium tracking-tight text-cream sm:text-3xl;
+  }
+
+  .section-body {
+    @apply mt-4 text-sm leading-7 text-muted sm:text-base;
+  }
+
+  .surface-card {
+    @apply rounded-2xl border border-wood/70 bg-elevated/80 p-5 shadow-warm backdrop-blur-sm;
+  }
+
+  .field {
+    @apply w-full rounded-xl border border-wood bg-night/70 px-4 py-3 text-sm text-cream outline-none transition placeholder:text-muted/60 focus:border-amber focus:ring-2 focus:ring-amber/20;
+  }
+
+  .warm-gradient {
+    background-image: radial-gradient(circle at 20% 10%, rgba(196, 138, 74, 0.18), transparent 45%),
+      radial-gradient(circle at 90% 80%, rgba(58, 42, 31, 0.85), transparent 55%);
+  }
+}
+
+.grain-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  opacity: 0.07;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.vignette {
+  box-shadow: inset 0 0 180px 40px rgba(10, 8, 6, 0.85);
+}
+
+.reveal {
+  animation: reveal-up 700ms ease-out both;
+}
+
+@keyframes reveal-up {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .reveal { animation: none; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
