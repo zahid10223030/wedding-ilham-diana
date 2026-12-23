@@ -57,6 +57,26 @@ export interface BankAccount {
   qris?: string;
 }
 
+export type LyricSide = "L" | "R";
+
+export interface LyricLine {
+  side: LyricSide;
+  lines: [string] | [string, string];
+  /** Detik mulai di lagu (placeholder awal; kalibrasi manual). */
+  from: number;
+  /** Detik selesai di lagu (placeholder awal; kalibrasi manual). */
+  to: number;
+}
+
+export interface LyricConfig {
+  /** Path aset di public/, diprefix assetPath() untuk GitHub Pages. */
+  audioSrc: string;
+  /** Rentang detik yang diputar berulang. */
+  clip: { start: number; end: number };
+  lines: LyricLine[];
+  fallbackNote: string;
+}
+
 export interface WeddingConfig {
   meta: { title: string; description: string; ogImage: string };
   cover: {

@@ -1,6 +1,6 @@
-# PLAN — Website Undangan Pernikahan (Template Multi-Klien)
+# PLAN ? Website Undangan Pernikahan (Template Multi-Klien)
 
-> Dokumen ini adalah rencana arsitektur & eksekusi. **Belum ada kode aplikasi yang dibuat.**  
+> Dokumen ini adalah rencana arsitektur & eksekusi. **Situs dasar sudah online di GitHub Pages** (`wedding-ilham-diana`); revisi ini dirancang sebagai **penambahan/perubahan di atas kode yang sudah ada** (bukan rebuild dari nol).
 > Target: template undangan pernikahan yang bisa dijual/diduplikasi per klien, di-host gratis di GitHub Pages, dengan data dinamis via Firebase (client-side).
 
 ---
@@ -8,11 +8,12 @@
 ## 1) Ringkasan & keputusan arsitektur
 
 ### 1.1 Ringkasan produk
-Website undangan pernikahan satu halaman (mobile-first) dengan alur:
-- **Cover** (nama mempelai + sapaan tamu dari `?to=` + tombol “Buka Undangan”)
-- **Isi undangan** (ucapan syukur, mempelai, love story, detail acara + maps, countdown, galeri, amplop digital, RSVP, ucapan & doa, tambah ke kalender, musik latar)
+Website undangan pernikahan satu halaman (mobile-first) dengan alur baru:
+- **Cover (amplop, fase 0)** ? latar krem hangat + lipatan amplop + pita motif kawung Sunda + segel pesawat kertas. Sapaan tamu dari `?to=`. Segel adalah tombol "Buka undangan" yang memicu animasi pesawat, memulai musik (gesture pengguna), lalu transisi ke adegan lirik.
+- **Adegan lirik (fase 1)** ? layar penuh gelap, lirik tulisan tangan (Reenie Beanie) bergantian kiri/kanan sinkron dengan klip audio. Pesawat melintas mengganti bait. Ada foto prewedding dan tombol "Lewati". Lirik mengikuti `audio.currentTime`; jika audio gagal, adegan memakai timer dan menampilkan catatan.
+- **Isi undangan (fase 2)** ? konten undangan scrollable di atas latar gelap. Lirik **tetap tampil di depan konten** (overlay kotak kaca) dan tidak hilang saat scroll; ada kontrol mode lirik (depan/latar/mati) dan kontrol jeda musik.
 
-Semua konten yang berbeda antar klien dipusatkan di **satu file konfigurasi** + **environment variable** agar replikasi cepat.
+Semua konten klien dipusatkan di **`src/config/wedding.ts`** + **env**. Lirik/klip audio dipusatkan di **`src/config/lyrics.ts`**. Aset audio yang dipakai: `public/audio/lagu.mp3` (disalin dari `docs/prototipe-referensi/lagu.mp3`).
 
 ### 1.2 Keputusan arsitektur (dan alasan)
 
@@ -44,7 +45,7 @@ Semua konten yang berbeda antar klien dipusatkan di **satu file konfigurasi** + 
 - **Konten awal:** full dummy (tetap struktur final), nanti bisa diubah dinamis lewat `wedding.ts`.
 - **Ucapan & doa:** **semua tampil**, tetapi wajib **pagination** agar tidak lag (bukan dibatasi hanya 50).
 - **RSVP:** batas **1–5 orang** per pengiriman; status tetap `hadir / tidak_hadir / ragu`.
-- **Font (maksimal 3 keluarga):** Yellowtail (judul utama & nama mempelai), Fraunces (judul section), DM Sans (teks isi). Detail aturan pemakaian & fallback ada di bagian 4.3.
+- **Font:** Yellowtail (judul utama & nama mempelai), Fraunces (judul section), DM Sans (teks isi), + **Reenie Beanie** khusus teks lirik (total 4; Reenie Beanie dibatasi hanya bait lirik). Detail aturan & fallback ada di bagian 4.3.
 
 ### 1.5 Asumsi teknis lain
 - Node LTS (>= 20) dan npm (default: npm, simpel untuk klien).
@@ -55,68 +56,73 @@ Semua konten yang berbeda antar klien dipusatkan di **satu file konfigurasi** + 
 
 ---
 
+
 ## 2) Struktur folder (rencana)
 
 ```text
 projek_wedding/
-├─ .github/
-│  └─ workflows/
-│     └─ deploy-pages.yml          # build + deploy static export ke GitHub Pages
-├─ public/
-│  ├─ images/                      # foto dummy (galeri, couple, cover, og)
-│  ├─ audio/                       # musik latar dummy (mp3)
-│  ├─ icons/                       # favicon, apple-touch-icon
-│  └─ 404.html                     # fallback 404 untuk GitHub Pages (hasil export/khusus)
-├─ src/
-│  ├─ app/
-│  │  ├─ layout.tsx                # terapkan font dari lib/theme/fonts, metadata, wrapper theme
-│  │  ├─ page.tsx                  # halaman undangan (cover + isi)
-│  │  ├─ not-found.tsx             # 404 UI (juga bantu fallback)
-│  │  ├─ globals.css               # Tailwind base + token warna + grain/texture
-│  │  └─ [adminPath]/              # (opsional pola) ATAU route admin statis dikontrol env
-│  │     └─ page.tsx               # halaman admin (dibangun hanya jika path cocok saat build?) -> lihat catatan
-│  ├─ components/
-│  │  ├─ layout/                   # Section, Container, DividerOrnament
-│  │  ├─ cover/                    # CoverHero, OpenInvitationButton
-│  │  ├─ sections/                 # Greeting, Couple, LoveStory, Event, Countdown,
-│  │  │                            # Gallery, Gift, RSVPForm, Wishes, CalendarButton
-│  │  ├─ admin/                    # AdminGate, Dashboard, RSVPTable, GuestLinkBuilder, WishList
-│  │  └─ ui/                       # Button, Card, Input, Modal, Toast, CopyButton
-│  ├─ config/
-│  │  └─ wedding.ts                # **SATU SUMBER DATA DUMMY/REAL PER KLIEN**
-│  ├─ lib/
-│  │  ├─ firebase/
-│  │  │  ├─ client.ts              # init Firebase (client-only)
-│  │  │  ├─ auth.ts                # Google sign-in, sign-out, cek admin email
-│  │  │  ├─ firestore.ts           # helper query/add/update
-│  │  ├─ utils/
-│  │  │  ├─ guest.ts               # baca & sanitize ?to=
-│  │  │  ├─ date.ts                # format tanggal ID, countdown, ICS
-│  │  │  ├─ csv.ts                 # generate & download CSV RSVP
-│  │  │  ├─ wa.ts                  # build pesan WA (tanpa nomor)
-│  │  │  └─ clipboard.ts           # copy helper
-│  │  └─ constants.ts
-│  ├─ hooks/                       # useCountdown, useAudio, useAuth, useGuests, usePaginatedWishes
-│  ├─ lib/theme/
-│  │  └─ fonts.ts                  # SATU TEMPAT aturan next/font + fallback per klien
-│  └─ types/                       # RSVP, Wish, Guest, WeddingConfig
-├─ firebase/
-│  └─ firestore.rules              # draf security rules (disalin ke console/CLI)
-├─ .env.example                    # daftar env var (tanpa nilai rahasia nyata)
-├─ .gitignore
-├─ next.config.ts                  # output:'export', images.unoptimized, basePath/assetPrefix
-├─ tailwind.config.ts
-├─ package.json
-└─ PLAN.md
+?? .github/
+?  ?? workflows/
+?     ?? deploy-pages.yml          # build + deploy static export ke GitHub Pages
+?? public/
+?  ?? images/                      # foto dummy (galeri, couple, cover, og)
+?  ?? audio/                       # musik/klip lagu (README + .gitkeep; file audio diisi pemilik)
+?  ?? icons/                       # favicon, apple-touch-icon
+?  ?? 404.html                     # fallback 404 untuk GitHub Pages (hasil export/khusus)
+?? src/
+?  ?? app/
+?  ?  ?? layout.tsx                # font dari lib/theme/fonts, metadata, wrapper theme
+?  ?  ?? page.tsx                  # halaman undangan (cover + adegan lirik + isi)
+?  ?  ?? not-found.tsx             # 404 UI (juga bantu fallback)
+?  ?  ?? globals.css               # Tailwind base + token warna (tema gelap) + util overlay
+?  ?  ?? [adminPath]/              # route admin statis (opsi B, generateStaticParams dari env)
+?  ?     ?? page.tsx               # halaman admin
+?  ?? components/
+?  ?  ?? layout/                   # Section, Container, DividerOrnament, GrainOverlay
+?  ?  ?? cover/                    # EnvelopeCover (amplop + segel pesawat + nama tamu)
+?  ?  ?? lyric/                    # LyricScene (fase 1), LyricOverlay (fase 2, kotak kaca),
+?  ?  ?                            # PaperPlane, LyricControls (mode lirik + musik), SkipButton
+?  ?  ?? sections/                 # Greeting, Couple, LoveStory, Event, Countdown,
+?  ?  ?                            # Gallery, Gift, RSVPForm, Wishes, CalendarButton, Closing
+?  ?  ?? admin/                    # AdminGate, Dashboard, RSVPTable, GuestLinkBuilder, WishList
+?  ?  ?? ui/                       # Button, Card, Input, Modal, Toast, CopyButton
+?  ?? config/
+?  ?  ?? wedding.ts                # **SUMBER DATA UNDANGAN PER KLIEN**
+?  ?  ?? lyrics.ts                 # **SUMBER LIRIK + KLIP AUDIO** (dibaca aplikasi; default = contoh)
+?  ?  ?? lyrics.example.ts         # contoh format bait + komentar cara isi (referensi pemilik)
+?  ?? lib/
+?  ?  ?? firebase/
+?  ?  ?  ?? client.ts              # init Firebase (client-only)
+?  ?  ?  ?? auth.ts                # Google sign-in, sign-out, cek admin email
+?  ?  ?  ?? firestore.ts           # helper query/add/update
+?  ?  ?? utils/
+?  ?  ?  ?? guest.ts               # baca & sanitize ?to=
+?  ?  ?  ?? date.ts                # format tanggal ID, countdown, ICS
+?  ?  ?  ?? csv.ts                 # generate & download CSV RSVP
+?  ?  ?  ?? wa.ts                  # build pesan WA (tanpa nomor)
+?  ?  ?  ?? clipboard.ts           # copy helper
+?  ?  ?? constants.ts
+?  ?? hooks/                       # useCountdown, useLyricSync, useGuests, usePaginatedWishes, usePrefersReducedMotion
+?  ?? lib/theme/
+?  ?  ?? fonts.ts                  # SATU TEMPAT aturan next/font + fallback per klien
+?  ?? types/                       # RSVP, Wish, Guest, WeddingConfig, LyricConfig
+?? firebase/
+?  ?? firestore.rules              # draf security rules (disalin ke console/CLI)
+?? .env.example                    # daftar env var (tanpa nilai rahasia nyata)
+?? .gitignore
+?? next.config.ts                  # output:'export', images.unoptimized, basePath/assetPrefix
+?? tailwind.config.ts
+?? package.json
+?? PLAN.md
 ```
 
-**Catatan penting (admin path & static export):**
+**Catatan penting (arus & static export):**
+- `WeddingApp` (client) mengorkestrasi state fase: `cover` ? `lyric` ? `content` (fase 2 tetap me-render adegan lirik sebagai overlay). "Buka undangan" adalah satu-satunya gesture yang memulai audio.
 - Karena static export menghasilkan halaman pada saat build, route admin **tidak boleh bergantung pada server runtime**. Dua opsi aman:
-  - **Opsi A (direkomendasikan, sederhana):** buat route tetap `src/app/admin/page.tsx` tapi halaman **tidak merender apa pun** kecuali user sudah login Google & email cocok whitelist (gate di client). “Kerahasian” jalur dapat ditambah dengan *gate* query/token sederhana dari env, tapi keamanan tetap Auth+Rules. *Kelemahan: path `/admin` mudah ditebak tapi tetap aman secara data.*
-  - **Opsi B:** gunakan env `NEXT_PUBLIC_ADMIN_PATH` dan generate halaman melalui segment statis tunggal (mis. `src/app/[slug]/page.tsx` dengan `generateStaticParams` hanya mengembalikan slug admin dari env saat build). Ini menyamarkan path. *Kelemahan: path tetap terbaked di bundle JS.*
-- **Keputusan rencana:** pakai **Opsi B** untuk memenuhi permintaan “jalur unik lewat env (bukan link di UI)”, dengan catatan eksplisit di UI/dokumen bahwa ini hanya penyamaran. Akses data tetap dikunci Auth+Rules.
-
----
+  - **Opsi A:** route tetap `/admin` tapi gate di client (Auth + whitelist). Simpel, tapi path mudah ditebak (aman secara data).
+  - **Opsi B (dipakai):** `src/app/[adminPath]/page.tsx` dengan `generateStaticParams` hanya mengembalikan slug dari env saat build. Ini menyamarkan path. *Kelemahan: path tetap terbaked di bundle JS.*
+- **Keputusan rencana:** pakai **Opsi B**, dengan catatan eksplisit bahwa ini hanya penyamaran. Keamanan nyata: Auth + Rules.
+- File audio di `public/audio/` ikut ter-export/ter-deploy dan dapat diunduh publik; tanggung jawab lisensi ada pada pemilik proyek (lihat bagian 4.7 & 6).
 
 ## 3) Struktur data Firestore + Security Rules (draf)
 
@@ -248,155 +254,240 @@ Asumsi konservatif 500 tamu, 60% buka undangan, masing-masing beberapa kali buka
 
 ---
 
-## 4) Desain visual
+
+## 4) Desain visual (REVISI)
+
+> Acuan perilaku: `docs/prototipe-referensi/index.html` (prototipe HTML yang sudah disetujui). Tiru perilaku, tata letak, dan alurnya. **Untuk proyek ini:** pakai file audio `docs/prototipe-referensi/lagu.mp3` (disalin ke `public/audio/lagu.mp3`) dan lirik yang ditentukan pemilik (bagian 4.7). Jangan menyalin lirik/audio prototipe lain selain yang disebut ini.
 
 ### 4.1 Arah art (mood)
-- **Referensi suasana (bukan aset):** indie rock Jakarta ala Perunggu — intim, urban-nostalgic, hangat, melankolik elegan.
-- **Kunci visual:** gelap-hangat, sinematik foto 70-an, ruang kayu, tirai coklat, lampu gantung hangat, grain film, kontras lembut.
-- **Sentuhan Sunda (kecil, tidak dominan):** 1 kalimat pembuka Sunda, ornamen garis/sudut halus terinspirasi motif Sunda (bukan batik ramai), aksen motif kecil pada divider. Hindari klise berlebihan.
+- **Cover:** hangat, bersih, seperti kertas surat/amplop krem; aksen motif kawung Sunda yang tipis dan elegan (bukan batik ramai).
+- **Adegan lirik & isi:** gelap-hangat, intim, sinematik (rujuk prototipe) ? latar gelap, teks krem, nuansa foto 70-an/grain halus.
+- **Sentuhan Sunda (kecil, tidak dominan):** pita kawung di cover, ornamen sudut/divider halus di isi. Satu kalimat pembuka Sunda tetap boleh di section greeting (dari config). Hindari klise berlebihan.
 
-### 4.2 Palet warna (token Tailwind CSS variables)
-| Token | Hex (perkiraan) | Pakai untuk |
+### 4.2 Palet warna (token)
+
+**Cover (krem):**
+| Token | Nilai | Pakai untuk |
 |---|---|---|
-| `bg` / `night` | `#14110F` | latar utama |
-| `bg-elevated` | `#1C1815` | kartu/section |
-| `wood` | `#3A2A1F` | aksen gelap, border |
-| `amber` | `#C48A4A` | aksen utama (tombol, highlight) |
-| `amber-soft` | `#D9A86C` | hover/glow |
-| `cream` | `#F3E8D7` | teks utama |
-| `muted` | `#B8A999` | teks sekunder |
+| `paper` | `#f6eedd` | latar cover |
+| `paper-2` | `#ebdfc6` | bagian bawah amplop (lebih gelap) |
+| `ink` | `#2b2118` | teks utama di cover |
+| `muted-ink` | `#5a4f40` | teks sekunder di cover |
+| `gold` | `#a97c3d` | pita kawung, tepi segel, aksen |
+| `seal` | `#8a5a2b` | isi segel |
+
+**Adegan lirik & isi (gelap):**
+| Token | Nilai | Pakai untuk |
+|---|---|---|
+| `night` | `#15110e` | latar utama adegan/isi |
+| `night-card` | `rgba(36,29,23,.94)` | kartu section isi |
+| `cream` | `#eadfc8` | teks utama di gelap |
+| `cream-2` | `#c9bca4` | teks sekunder di gelap |
 | `danger` | `#C45C5C` | error form |
 
-Kontras teks cream di atas bg gelap dijaga agar terbaca (WCAG AA untuk teks besar).
+Kontras: teks `cream` di atas `night`/`night-card` harus memenuhi WCAG AA (>= 4.5:1 untuk teks normal). Teks `ink` di atas `paper` juga AA. Kotak kaca overlay (lihat 4.6) wajib tetap terbaca di atas foto/teks konten.
 
-### 4.3 Tipografi (3 keluarga font, final)
+### 4.3 Tipografi
 
-Semua pengaturan font **ditaruh di satu file** `src/lib/theme/fonts.ts` memakai `next/font/google` (`display: 'swap'`, `subsets: ['latin']`, self-host saat build). `src/app/layout.tsx` hanya memasang CSS variable/class dari file ini — tidak boleh ada deklarasi `next/font` di komponen lain. Mengganti font per klien cukup edit file ini.
+Semua font di **satu file** `src/lib/theme/fonts.ts` via `next/font/google` (`display: 'swap'`, `subsets: ['latin']`, self-host saat build). Layout hanya memasang variable dari file ini.
 
-| Font (via `next/font/google`) | Peran | Pemakaian & ukuran (mobile-first) | Bobot | Fallback CSS |
+| Font | Peran | Pemakaian | Bobot | Fallback |
 |---|---|---|---|---|
-| **Yellowtail** | Script tanda tangan retro | **Hanya teks pendek & besar**: nama mempelai di cover (~48–64px), kata “Ilham & Diana” (~40–56px). Tidak untuk paragraf/label/form. | 400 (default) | `'Yellowtail', 'Segoe Script', 'Brush Script MT', cursive` |
-| **Fraunces** | Serif lembut bernuansa 70-an | Judul section (~24–32px), subjudul/caption penting (~18–20px). Boleh sedikit *optical sizing*; jangan berlebihan. | 500–600 secukupnya (tidak semua bobot) | `'Fraunces', Georgia, 'Times New Roman', serif` |
-| **DM Sans** | Sans modern, bersih | Semua teks isi, form, tombol, navigasi, badge: 400 untuk body (14–16px), 500 untuk label/tombol/teks tebal ringan. | **400, 500 saja** | `'DM Sans', 'Helvetica Neue', Arial, sans-serif` |
+| **Reenie Beanie** | Tulisan tangan lirik | Hanya teks bait lirik adegan/overlay (fase 1 & 2). Ukuran besar (sekitar 30?36px fase 1, 26?30px overlay fase 2). Bukan untuk form/isi. | 400 | `'Segoe Script','Bradley Hand',cursive` |
+| **Yellowtail** | Script identitas | Nama mempelai di cover & hero isi (teks pendek/besar saja). | 400 | `'Segoe Script','Brush Script MT',cursive` |
+| **Fraunces** | Serif judul | Judul section, subjudul, nama tamu di cover. | 500?600 | `Georgia,'Times New Roman',serif` |
+| **DM Sans** | Sans isi | Body, label, form, tombol, navigasi, badge. 400/500. | 400,500 | `'Helvetica Neue',Arial,sans-serif` |
 
-**Aturan tambahan:**
-- Urutan visual: Yellowtail = identitas emosional, Fraunces = struktur cerita, DM Sans = keterbacaan.
-- Maksimal 3 keluarga font; tidak menambah font ke-4.
-- Layar kecil: Yellowtail tidak dipakai di bawah ~32px agar tetap terbaca.
-- `display: 'swap'` (`font-display: swap`) + subset latin mengurangi FOIT dan ukuran bundle.
-- Fallback di atas dipakai saat font gagal dimuat (mis. saat dev/offline); UI tetap rapi.
-- Token CSS variable yang dipakai Tailwind: `--font-script`, `--font-display`, `--font-body` (didefinisikan di `fonts.ts`, dipakai di `tailwind.config.ts`).
+**Aturan:** total 4 keluarga (bertambah 1: Reenie Beanie) karena lirik adalah fitur inti baru; Reenie Beanie dibatasi hanya untuk bait lirik. Tidak ada font lain. `prefers-reduced-motion` tetap dipatuhi.
+
+Token CSS variable Tailwind: `--font-hand`, `--font-script`, `--font-display`, `--font-body`.
 
 ### 4.4 Tekstur & detail
-- Overlay **grain film** halus (PNG/SVG noise kecil, opacity rendah) di background.
-- Vignette lembut pada hero/cover.
-- Foto diberi perlakuan warna hangat (CSS filter ringan) agar serasi; sediakan gambar asli tanpa filter sebagai fallback.
-- Divider antar section: garis tipis + ornamen kecil motif Sunda minimal.
+- Cover: gradasi krem halus + garis lipatan amplop (SVG) + pita kawung (SVG pattern) tipis, opasitas ~0.55.
+- Adegan/isi: grain film tipis (overlay) opsional/halus; vignette lembut boleh pada hero foto.
+- Divider section isi: garis tipis + ornamen kecil motif Sunda minimal.
 - Ikon garis tipis (lucide-react) konsisten.
 
-### 4.5 Animasi (hemat & hormati aksesibilitas)
-- Fade-in/slide-up halus saat section masuk viewport (IntersectionObserver / framer-motion ringan; pilih salah satu saat build).
-- Transisi cover -> isi: fade/scale lembut.
-- Parallax sangat ringan (opsional) pada hero.
-- **Wajib:** hormati `prefers-reduced-motion` (matikan animasi non-esensial).
-- Hindari animasi berat agar performa HP kelas menengah tetap baik.
+### 4.5 Animasi (aksesibilitas)
+- Hormati `prefers-reduced-motion`: nonaktifkan animasi pesawat melengkung/berputar, ganti dengan fade/crossfade sederhana; lirik langsung berganti tanpa gerak; transisi cover cukup fade.
+- Animasi pesawat (fase buka & perpindahan bait) hanya `transform`+`opacity` (komposited). Durasi wajar.
+- Overlay lirik: **hanya memudar (opacity)**, TANPA animasi bentuk dan TANPA transform, karena keduanya menyebabkan kedip bersama `backdrop-filter`.
+- Musik hanya mulai setelah gesture "Buka undangan" (tidak autoplay).
 
-### 4.6 Wireframe teks per section (mobile-first, satu kolom)
+### 4.6 Wireframe teks per layar/fase
 
-1. **Cover (full viewport)**
-   - [background foto gelap + grain + vignette]
-   - “Wilujeng Sumping” (kecil, aksen Sunda)
-   - “The Wedding of”
-   - **Nama Mempelai A & B** (Yellowtail, script besar — teks pendek saja)
-   - Tanggal singkat
-   - Kartu kecil: “Kepada Yth. Bapak/Ibu/Saudara/i” + **[Nama Tamu dari ?to=]**
-   - Tombol utama: **“Buka Undangan”** (ikon amplop)
+#### 1) COVER (fase 0, full viewport, krem)
+- Latar: krem hangat `paper` dengan sedikit gradasi; bagian bawah di bawah garis lipatan sedikit lebih gelap `paper-2`.
+- SVG latar: dua garis dari kiri & kanan bertemu di tengah (bentuk V/lipatan amplop). Garis tipis warna coklat keemasan lembut.
+- Pita motif kawung Sunda tipis di tepi atas dan bawah, warna `gold`, opasitas ~0.55 (SVG pattern, pointer-events none).
+- Tengah-atas: label kecil "UNDANGAN PERNIKAHAN" (tracking lebar, DM Sans uppercase).
+- Tengah: nama mempelai "Ilham & Diana" (Yellowtail, besar).
+- Bawah nama: "Kami mengundang Anda" (Fraunces italic kecil).
+- Di titik temu garis (sekitar tengah): **segel bulat** `seal` bertepi `gold` berisi **ikon pesawat kertas** krem. Segel adalah `<button>` (min 44x44, area 88px) dengan `aria-label="Buka undangan"`. Teks kecil di bawah: "Ketuk pesawat untuk membuka".
+- Bawah: "Kepada Yth." + **nama tamu dari `?to=`** (Fraunces), fallback "Tamu Undangan". Nilai ditampilkan sebagai teks React biasa (aman XSS), dibatasi panjang & dibuang karakter kontrol.
+- Catatan audio-error disiapkan (hidden default): "Musik tidak dapat diputar. ..." (muncul hanya jika audio gagal).
 
-2. **Ucapan Syukur / Pembuka**
-   - Kalimat pembuka Sunda singkat (mis. “Assalamu’alaikum…” / “Wilujeng…” sesuai config) + ayat/kalimat syukur (ID).
+#### 2) ADEGAN LIRIK (fase 1, full viewport, gelap)
+- Latar: `night` (#15110e) penuh. Slot foto prewedding vertikal di tengah (placeholder dari config), diberi perlakuan hangat; foto memudar saat masuk fase 2.
+- Teks lirik: Reenie Beanie, warna `cream`, maksimal 2 baris per bait.
+- Posisi bait bergantian (fixed terhadap viewport adegan, tidak ikut scroll):
+  - **Kiri**: turun sedikit dari atas (~17% tinggi layar), rata kiri.
+  - **Kanan**: di bawah (~20% dari dasar layar), rata kanan.
+- Transisi bait: bait aktif `opacity 0 -> 1` (naik sedikit/translate kecil hanya saat fase 1 boleh; saat fase 2 overlay tanpa transform). Saat bait habis, pesawat kertas kecil melintas melengkung melintasi area bait itu (arah kiri->kanan untuk bait kiri, sebaliknya untuk bait kanan) lalu bait memudar keluar; bait berikut muncul di sisi seberang. (Rujuk `cross()`/`launch()` prototipe.)
+- Pesawat kecil dekoratif melayang pelan di kanan atas (idle bob) selama fase 1.
+- Tombol **"Lewati"** (pill, border krem) di tengah bawah, min tinggi 44px, `aria-label` jelas. Klik -> langsung masuk fase 2.
+- Kontrol musik (tombol ikon) tersedia (kanan bawah). (Mode lirik belum relevan di fase 1; muncul di fase 2.)
 
-3. **Mempelai**
-   - Dua kartu: foto, nama lengkap, putra/putri dari, link IG opsional.
+#### 3) ISI UNDANGAN (fase 2, scroll di atas latar gelap)
+- Latar tetap `night`. Konten section dibungkus kartu gelap semi-opak (`night-card`, border krem tipis) agar kontras terjaga (teks >= 4.5:1).
+- **Lirik tetap tampil di depan konten** (LyricOverlay, `position: fixed`, `z-index` di atas konten, `pointer-events: none`):
+  - Bait kiri di atas: sekitar 36px dari tepi atas (di bawah safe-area).
+  - Bait kanan di bawah: di atas tombol-tombol bawah (sekitar 76px + safe-area dari dasar).
+  - Tiap bait dalam **kotak kaca gelap organik** (border-radius tidak simetris; kiri dan kanan berbeda), latar `rgba(21,17,14,.5)` + `backdrop-filter: blur(10px) saturate(1.1)`, border krem tipis, halo tipis. `-webkit-backdrop-filter` disertakan.
+  - Ukuran kotak mengikuti teks (`fit-content`, max-width). Hanya memudar (opacity) saat berganti; **TANPA animasi bentuk dan TANPA transform**.
+  - **Cadangan:** `@supports` tidak ada backdrop-filter -> latar kotak lebih pekat (`rgba(21,17,14,.78)`). Sediakan juga opsi gaya "tanpa blur" (kelas/modifier) untuk fallback kinerja HP murah (dipilih via config/flag implementasi).
+- **Ruang kosong agar tidak ketutup:** padding atas container konten ~140px; padding bawah ~120px (di atas kontrol).
+- **Tombol bawah (fixed):** `Mode lirik` (kiri bawah, siklus depan/latar/mati) dan `Jeda musik` (kanan bawah, ikon). Keduanya min 44px, kontras jelas, di atas overlay.
+  - **Keputusan mode lirik (default):** kontrol mode lirik **disembunyikan dari tamu biasa** (default fase 2 = "depan"). Dapat diaktifkan untuk demo/QA lewat query `?demo=1` (atau flag config dev). Ini menghindari kebingungan tamu; perilaku 3-mode tetap diimplementasikan karena murah dan berguna untuk verifikasi.
+- Isi section (dari `wedding.ts`, urutan): Hero nama+tanggal (ringkas) / Ucapan Syukur, Mempelai, Love Story, Detail Acara + Maps, Countdown, Galeri, Amplop Digital, RSVP, Ucapan & Doa, Penutup + Tambah ke Kalender. (Struktur konten tetap; visual menyesuaikan tema gelap.)
 
-4. **Love Story**
-   - Timeline vertikal 3-4 momen (tahun + judul + cerita singkat).
+### 4.7 Lagu & lirik (konfigurasi & kepemilikan)
 
-5. **Detail Acara**
-   - Kartu Akad & Resepsi: hari, tanggal, jam, lokasi, alamat.
-   - Tombol “Buka Google Maps” (link eksternal).
+- **Konfigurasi satu file** `src/config/lyrics.ts` (dibaca aplikasi). Tipe (di `src/types`): `LyricLine { side: 'L'|'R'; lines: string[] (maks 2); from: number; to: number }` (detik di lagu), `LyricConfig { audioSrc: string; clip: { start: number; end: number }; lines: LyricLine[]; note?: string }`.
+- **Perilaku:** audio diputar hanya pada rentang `clip` lalu di-loop (seek ke `start` saat >= `end`). Lirik mengikuti `audio.currentTime` (cari bait aktif berdasarkan `from/to`). Jika audio gagal dimuat / ditolak play, set flag error: adegan tetap berjalan memakai timer berbasis durasi (`to-from`), dan tampilkan catatan non-blocking (tanpa error console fatal). Tombol play/pause tetap ada (menjadi no-op/indikator saat audio tak ada).
+- **Lirik & audio proyek ini (ditentukan pemilik):** pakai `public/audio/lagu.mp3` (sumber: `docs/prototipe-referensi/lagu.mp3`, disalin saat build Tahap 1). Lirik dipakai per baris bergantian sisi (L/R bergantian, 1 baris per bait) sesuai daftar di bawah. Pemilik bertanggung jawab atas izin penggunaan lagu/lirik.
+- **Risiko hak cipta/lisensi:** lirik dan rekaman lagu adalah materi berhak cipta. Template tidak membundel materi itu. Pemilik proyek bertanggung jawab memastikan izin penggunaan sebelum publish. Catatan ini wajib ada di README/PLAN.
+- **Catatan teknis:** pengulangan klip melompat (tanpa fade) dan sebaiknya diperhalus pada versi final (opsional: fade-out/in kecil di boundary, tahap polesan).
 
-6. **Countdown**
-   - Hitung mundur ke tanggal akad (hari/jam/menit/detik). Setelah lewat: teks “Hari bahagia telah tiba”.
+### 4.8 Tahap polesan dekoratif (akhir, setelah fungsi stabil)
 
-7. **Galeri**
-   - Grid foto (2 kolom mobile), tap untuk lihat lebih besar (lightbox sederhana).
-
-8. **Amplop Digital**
-   - Teks singkat.
-   - Kartu rekening (bank, nomor, atas nama) + tombol **“Salin Nomor”**.
-   - (Opsional) QRIS image dari config.
-
-9. **RSVP**
-   - Form: Nama, Konfirmasi kehadiran (hadir/tidak/ragu), Jumlah orang, Pesan (opsional).
-   - Tombol “Kirim RSVP”. Status sukses/gagal jelas.
-
-10. **Ucapan & Doa**
-    - Form: Nama, Ucapan.
-    - Daftar ucapan terbaru (nama + pesan + waktu relatif) dengan pagination 10 per halaman + tombol “Muat lebih banyak”.
-
-11. **Penutup + Aksi**
-    - Tombol **“Tambah ke Kalender”** (download .ics).
-    - Ucapan terima kasih + nama mempelai.
-    - Footer kecil.
-
-12. **Pemutar musik (floating)**
-    - Tombol kecil play/pause, muncul setelah undangan dibuka.
-
----
+- Status: **usulan, dikerjakan terakhir**, hanya setelah fungsi stabil dan dengan persetujuan. Jangan di-build bersamaan dengan fitur inti.
+- Aturan: maksimal 3 elemen dekoratif per layar, tipis & redup, hanya di tepi/sudut, **tidak di area baca**, `pointer-events: none`, satu jenis gerakan lambat per layar, patuhi `prefers-reduced-motion`.
+- Kandidat usulan: (1) serat/debu kertas halus di cover, (2) grain film tipis di adegan lirik, (3) pita kawung kecil & ornamen sudut kartu di isi undangan, (4) pesawat kecil melintas sesekali di fase 2 (sangat jarang). Pilih subset aman saat implementasi.
 
 ## 5) Daftar komponen dan halaman
 
 ### 5.1 Halaman (App Router)
 | Route | Fungsi | Catatan |
 |---|---|---|
-| `/` (`src/app/page.tsx`) | Halaman undangan utama (cover + semua section) | Client-heavy (interaksi, Firestore, audio, ?to=) |
-| `/<ADMIN_PATH>` (via segment dinamis terkendali env saat build) | Halaman admin (dashboard) | Gate: wajib login Google + email di whitelist env |
+| `/` (`src/app/page.tsx`) | Halaman undangan (cover ? adegan lirik ? isi) | Client-heavy (state fase, audio, lirik sync, ?to=, Firestore) |
+| `/<ADMIN_PATH>` (segment dinamis, `generateStaticParams` dari env) | Halaman admin (dashboard) | Gate: wajib login Google + email whitelist |
 | `not-found` / `404` | Halaman tidak ditemukan ramah | Untuk GitHub Pages fallback |
 
-### 5.2 Komponen (rencana)
+### 5.2 Komponen (rencana, revisi)
+- **Orkestrasi:** `WeddingApp` (client) ? pegang state fase (`cover`|`lyric`|`content`), state audio (playing/error/ready), mode lirik (`front`|`back`|`off`, default `front`), dan koordinasi gesture buka.
+- **Cover:** `EnvelopeCover` (SVG lipatan amplop + pita kawung + teks + segel tombol). `PaperPlane` (SVG pesawat, dipakai di segel/animasi/idle).
+- **Lirik:** `LyricScene` (fase 1: foto prewedding + 2 slot bait kiri/kanan + idle plane + Skip), `LyricOverlay` (fase 2: 2 slot bait fixed kotak kaca, pointer-events none), `LyricControls` (tombol mode lirik + tombol jeda musik; mode lirik hanya tampil saat `?demo=1`/flag).
 - **Layout:** `Section`, `SectionHeading`, `Container`, `OrnamentDivider`, `GrainOverlay`.
-- **Cover:** `CoverHero` (baca `?to=`), `OpenButton`.
-- **Sections:** `GreetingSection`, `CoupleSection`, `LoveStorySection`, `EventSection`, `CountdownSection`, `GallerySection`, `GiftSection`, `RSVPSection`, `WishesSection` (+ `usePaginatedWishes`), `ClosingSection`.
-- **Fungsional:** `MusicPlayer` (floating), `AddToCalendarButton` (generate ICS), `CopyButton`, `Lightbox`.
-- **Admin:** `AdminGate` (auth + whitelist), `AdminDashboard` (ringkasan), `RSVPTable` + `ExportCSVButton`, `GuestLinkBuilder` (input nama tunggal/multi-baris, daftar tamu, cari, hapus, toggle sent, salin link/pesan/WA), `MessageTemplateEditor`.
+- **Sections isi:** `GreetingSection`, `CoupleSection`, `LoveStorySection`, `EventSection`, `CountdownSection`, `GallerySection`, `GiftSection`, `RSVPSection`, `WishesSection` (+ `usePaginatedWishes`), `ClosingSection`.
+- **Fungsional:** `MusicControl`/`useLyricSync` (sinkron `audio.currentTime` ? bait, loop klip, fallback timer), `AddToCalendarButton` (ICS), `CopyButton`, `Lightbox`.
+- **Admin (tetap):** `AdminGate`, `AdminDashboard`, `RSVPTable` + `ExportCSVButton`, `GuestLinkBuilder`, `MessageTemplateEditor`.
 - **UI dasar:** `Button`, `Input`, `Textarea`, `Select`, `Card`, `Badge`, `Toast/Alert`, `Skeleton`.
 
-### 5.3 Konfigurasi tunggal (`src/config/wedding.ts`)
-Satu file yang mengekspor objek `weddingConfig` (typed). Semua komponen membaca dari sini. Isi dummy default:
-- identitas mempelai (nama, panggilan, orang tua, foto, IG)
-- teks pembuka (Sunda + ID), kutipan/ayat
-- tanggal ISO (akad, resepsi) + zona waktu tampil
-- lokasi (nama tempat, alamat, URL Google Maps, embed opsional)
-- love story items
-- galeri (daftar path gambar)
-- amplop digital (bank, no rekening, nama, QRIS)
-- musik (path file, judul)
-- meta (judul site, deskripsi, og image)
-- **template pesan default (formal)** dengan placeholder `{nama}` dan `{link}`, contoh:
-  > `Kepada Yth. {nama}, dengan hormat kami mengundang Bapak/Ibu/Saudara/i untuk hadir pada pernikahan Ilham dan Diana. Silakan buka undangan melalui tautan berikut: {link}. Atas perhatian dan kehadirannya, kami ucapkan terima kasih.`
+### 5.3 Konfigurasi & data
 
-  Template ini bisa diubah klien di admin; placeholder wajib tetap `{nama}` dan `{link}`.
+**`src/config/wedding.ts`** (tetap, sumber konten undangan): mempelai, teks pembuka, tanggal ISO (+07:00), lokasi/maps, love story, galeri, amplop digital, musik default label, meta, template pesan WA (`{nama}`, `{link}`). (Field musik di `wedding.ts` boleh tetap untuk metadata; sumber pemutaran adegan lirik mengikuti `lyrics.ts` agar satu sumber.)
 
-**Yang lewat env (bukan di wedding.ts, karena beda per deployment/rahasia operasional):**
-- `NEXT_PUBLIC_FIREBASE_*` (apiKey, authDomain, projectId, storageBucket, messagingSenderId, appId, measurementId opsional)
-- `NEXT_PUBLIC_ADMIN_EMAIL` (email klien yang diizinkan)
-- `NEXT_PUBLIC_ADMIN_PATH` (slug jalur admin, mis. `undangan-admin-x7k2`)
-- `NEXT_PUBLIC_BASE_PATH` (untuk GitHub Pages project site, mis. `/nama-repo`; kosong untuk user site/custom domain)
-- `NEXT_PUBLIC_SITE_URL` (URL publik penuh, untuk membangun link undangan)
+**`src/config/lyrics.ts`** (BARU, sumber lirik/klip, dibaca aplikasi):
+```ts
+export type LyricSide = 'L' | 'R';
+export type LyricLine = { side: LyricSide; lines: [string] | [string, string]; from: number; to: number };
+export type LyricConfig = {
+  audioSrc: string;            // path relatif ke public, contoh: '/audio/lagu.mp3' (render via assetPath/basePath-safe)
+  clip: { start: number; end: number }; // detik
+  lines: LyricLine[];          // urut waktu; maks 2 baris per bait
+  fallbackNote: string;        // catatan jika audio gagal
+};
+```
+- **Default proyek ini (`lyrics.ts`)** memakai `audioSrc: '/audio/lagu.mp3'` dan lirik di bawah (bergantian L/R per baris, 1 baris per bait). Nilai `from/to` di bawah adalah **usulan awal (perkiraan merata, BELUM PAS)** ? sengaja dibuat mudah diedit agar kamu bisa kalibrasi manual sambil dengarkan lagu.
+- `from/to` dalam detik (number, boleh desimal). Bait tidak boleh tumpang tindih; urut naik. `clip.start <= from[0]` dan `to[last] <= clip.end`.
 
-> Prinsip: konten/visual = `wedding.ts`. Kredensial/identitas deploy/admin = env. Keduanya terdokumentasi di `.env.example`.
+**Usulan awal `clip` (placeholder, wajib kalibrasi):**
+```ts
+clip: { start: 0, end: 96 } // KALIBRASI: ganti start/end sesuai bagian lagu yang mau dipakai
+```
 
----
+**Daftar lirik + timestamp awal (per baris, bergantian L/R) ? KALIBRASI MANUAL:**
+> Cara kalibrasi: putar `public/audio/lagu.mp3`, catat detik mulai/selesai tiap baris, lalu ganti angka `from`/`to` di `src/config/lyrics.ts`. Boleh ubah `clip.start/end` juga. Pastikan urut dan tidak tumpang tindih.
+
+| # | Sisi | Lirik | from (s) | to (s) |
+|---:|:----:|---|---:|---:|
+| 1 | L | "Tumbuhlah mendaki" | 0 | 4 |
+| 2 | R | "Seribu upaya kan kau nikmati" | 4 | 8 |
+| 3 | L | "Besok hari senin" | 8 | 12 |
+| 4 | R | "Kutemani senyummu seperti kemarin" | 12 | 16 |
+| 5 | L | "Silih berganti ruang kau penuhi" | 16 | 20 |
+| 6 | R | "Ku perlu hadir di semua yang kau tangisi" | 20 | 24 |
+| 7 | L | "Panggil aku kapanpun kutemani" | 24 | 28 |
+| 8 | R | "Pastikan riuh akhiri malammu lagi" | 28 | 32 |
+| 9 | L | "Melantunlah semerdu mungkin (melantunlah)" | 32 | 36 |
+| 10 | R | "Merdumu yang buatku pulih (melantunlah)" | 36 | 40 |
+| 11 | L | "Genggam jariku seeratnya (melantunlah)" | 40 | 44 |
+| 12 | R | "Kubuat angin berpihak gerak searah" | 44 | 48 |
+| 13 | L | "Silih berganti ruang kau penuhi" | 48 | 52 |
+| 14 | R | "Ku perlu hadir di semua yang kau tangisi" | 52 | 56 |
+| 15 | L | "Panggil aku kapanpun kutemani" | 56 | 60 |
+| 16 | R | "Pastikan riuh akhiri malammu lagi" | 60 | 64 |
+| 17 | L | "Melantunlah semerdu mungkin (melantunlah)" | 64 | 68 |
+| 18 | R | "Merdumu yang buatku pulih (melantunlah)" | 68 | 72 |
+| 19 | L | "Genggam jariku seeratnya (melantunlah)" | 72 | 76 |
+| 20 | R | "Kubuat angin berpihak gerak searah" | 76 | 80 |
+| 21 | L | "Melantunlah semerdu mungkin (melantunlah)" | 80 | 84 |
+| 22 | R | "Merdumu yang buatku pulih (melantunlah)" | 84 | 88 |
+| 23 | L | "Genggam jariku seeratnya (melantunlah)" | 88 | 92 |
+| 24 | R | "Kubuat angin berpihak gerak searah" | 92 | 96 |
+
+**Contoh bentuk di `src/config/lyrics.ts` (copy-paste lalu kalibrasi angkanya):**
+```ts
+export const lyricsConfig: LyricConfig = {
+  audioSrc: '/audio/lagu.mp3',
+  clip: { start: 0, end: 96 }, // KALIBRASI
+  fallbackNote: 'Musik tidak dapat diputar. Lirik tetap ditampilkan.',
+  lines: [
+    { side: 'L', lines: ['Tumbuhlah mendaki'], from: 0, to: 4 }, // KALIBRASI
+    { side: 'R', lines: ['Seribu upaya kan kau nikmati'], from: 4, to: 8 },
+    { side: 'L', lines: ['Besok hari senin'], from: 8, to: 12 },
+    { side: 'R', lines: ['Kutemani senyummu seperti kemarin'], from: 12, to: 16 },
+    { side: 'L', lines: ['Silih berganti ruang kau penuhi'], from: 16, to: 20 },
+    { side: 'R', lines: ['Ku perlu hadir di semua yang kau tangisi'], from: 20, to: 24 },
+    { side: 'L', lines: ['Panggil aku kapanpun kutemani'], from: 24, to: 28 },
+    { side: 'R', lines: ['Pastikan riuh akhiri malammu lagi'], from: 28, to: 32 },
+    { side: 'L', lines: ['Melantunlah semerdu mungkin (melantunlah)'], from: 32, to: 36 },
+    { side: 'R', lines: ['Merdumu yang buatku pulih (melantunlah)'], from: 36, to: 40 },
+    { side: 'L', lines: ['Genggam jariku seeratnya (melantunlah)'], from: 40, to: 44 },
+    { side: 'R', lines: ['Kubuat angin berpihak gerak searah'], from: 44, to: 48 },
+    { side: 'L', lines: ['Silih berganti ruang kau penuhi'], from: 48, to: 52 },
+    { side: 'R', lines: ['Ku perlu hadir di semua yang kau tangisi'], from: 52, to: 56 },
+    { side: 'L', lines: ['Panggil aku kapanpun kutemani'], from: 56, to: 60 },
+    { side: 'R', lines: ['Pastikan riuh akhiri malammu lagi'], from: 60, to: 64 },
+    { side: 'L', lines: ['Melantunlah semerdu mungkin (melantunlah)'], from: 64, to: 68 },
+    { side: 'R', lines: ['Merdumu yang buatku pulih (melantunlah)'], from: 68, to: 72 },
+    { side: 'L', lines: ['Genggam jariku seeratnya (melantunlah)'], from: 72, to: 76 },
+    { side: 'R', lines: ['Kubuat angin berpihak gerak searah'], from: 76, to: 80 },
+    { side: 'L', lines: ['Melantunlah semerdu mungkin (melantunlah)'], from: 80, to: 84 },
+    { side: 'R', lines: ['Merdumu yang buatku pulih (melantunlah)'], from: 84, to: 88 },
+    { side: 'L', lines: ['Genggam jariku seeratnya (melantunlah)'], from: 88, to: 92 },
+    { side: 'R', lines: ['Kubuat angin berpihak gerak searah'], from: 92, to: 96 }, // KALIBRASI
+  ],
+};
+```
+
+> Catatan: angka di atas merata 4 detik/baris (total 96 detik) hanya sebagai titik awal. Saat kalibrasi, sesuaikan tiap `from/to` ke vokal lagu yang sebenarnya; kalau hanya sebagian lagu yang dipakai, ubah `clip.start/end` dan hapus/atur baris yang tidak dipakai.
+
+**`src/config/lyrics.example.ts`** (BARU): sama strukturnya dengan `lyrics.ts` + komentar cara isi (cara hitung detik, aturan 2 baris, contoh format). Bisa berisi contoh singkat netral; `lyrics.ts` proyek ini berisi lirik aktual di atas.
+
+**`public/audio/README.md`** (BARU): jelaskan bahwa file audio yang dipakai proyek ini adalah `lagu.mp3` (disalin dari `docs/prototipe-referensi/lagu.mp3`), format disarankan MP3 96?128 kbps, dan cara mengganti + set `audioSrc`/`clip` di `src/config/lyrics.ts`. Ingatkan file di `public/` ikut ter-deploy dan publik; pastikan punya izin/lisensi.
+
+**Yang lewat env (tetap):** `NEXT_PUBLIC_FIREBASE_*`, `NEXT_PUBLIC_ADMIN_EMAIL`, `NEXT_PUBLIC_ADMIN_PATH`, `NEXT_PUBLIC_BASE_PATH`, `NEXT_PUBLIC_SITE_URL`.
+
+> Prinsip: konten/visual = `wedding.ts`. Lirik/klip = `lyrics.ts`. Kredensial/deploy = env.
+
+### 5.4 Catatan implementasi perilaku (acuan dari prototipe)
+- `useLyricSync`: loop `requestAnimationFrame`/interval ringan membaca `audio.currentTime`; pilih bait aktif; saat ganti bait jalankan transisi (sembunyikan bait lama, animasi pesawat melintas, tampilkan bait baru). Hormati `prefers-reduced-motion` (skip animasi gerak, langsung fade).
+- Loop klip: saat `currentTime >= clip.end` -> `currentTime = clip.start` (lompat; catat sebagai keterbatasan, bisa diperhalus nanti).
+- Fallback audio gagal: `audio.error`/`play()` reject -> `audioOk=false`, tampilkan `fallbackNote`, jalankan timer `setTimeout` berantai berdasarkan durasi tiap bait; kontrol play/pause mem-pause timer.
+- State fase: `cover` (awal) -> `lyric` (setelah buka) -> `content` (setelah bait terakhir / klik Lewati). Di `content`, `LyricScene` menjadi `LyricOverlay` (tetap mount, ganti posisi/style) sehingga lirik tidak reset/hilang saat scroll.
+- `?to=`: dibaca client, decode try/catch, trim, batasi 80 char, buang kontrol, render sebagai teks (React) ? tidak pernah `dangerouslySetInnerHTML`.
 
 ## 6) Rencana keamanan
 
@@ -404,37 +495,35 @@ Satu file yang mengekspor objek `weddingConfig` (typed). Semua komponen membaca 
 
 | Risiko | Mitigasi |
 |---|---|
-| **XSS via `?to=`** | Baca `to` dengan `useSearchParams()` di client; **jangan pernah** render sebagai HTML (`dangerouslySetInnerHTML` dilarang untuk nilai ini). Render sebagai teks React biasa. Decode dengan `decodeURIComponent` dalam try/catch, trim, batasi panjang (mis. 80 char), buang karakter kontrol. |
-| **XSS via konten ucapan/RSVP** | Render sebagai teks (React escape default). Jangan pakai `dangerouslySetInnerHTML`. Batasi panjang di form + di Security Rules. |
-| **Spam/bot pada form publik** | Field honeypot tersembunyi (diabaikan diam-diam jika terisi); jeda minimal 30 detik antar kiriman dari browser yang sama (localStorage); tombol submit dinonaktifkan saat proses; validasi ketat di Rules (schema, panjang, enum, serverTimestamp); limit query. (Tanpa server, rate limit kuat tidak mungkin; terima risiko sisa.) |
+| **XSS via `?to=`** | Baca `to` dengan `useSearchParams()` di client; **jangan pernah** render sebagai HTML (`dangerouslySetInnerHTML` dilarang). Render sebagai teks React biasa. Decode `decodeURIComponent` try/catch, trim, batasi 80 char, buang karakter kontrol. |
+| **XSS via konten ucapan/RSVP/lirik config** | Render sebagai teks (React escape default). Jangan pakai `dangerouslySetInnerHTML`. Batasi panjang di form + di Security Rules. Lirik dirender dari config sebagai teks (bukan HTML). |
+| **Spam/bot pada form publik** | Honeypot tersembunyi; jeda minimal 30 detik antar kiriman (localStorage); tombol submit disable saat proses; validasi ketat di Rules (schema, panjang, enum, serverTimestamp); limit query. |
 | **Data RSVP bocor ke publik** | Rules: `rsvps` read hanya admin. |
-| **Ucapan spam/kotor** | Rules batasi panjang; admin bisa `delete`/set `isHidden` (update hanya admin). |
-| **Akses admin oleh orang lain** | Firebase Auth Google sign-in; cek email == `NEXT_PUBLIC_ADMIN_EMAIL` di client (UI gate) **DAN** rules cek email/admin claim (penegak sebenarnya). |
-| **Path admin tersembunyi tapi terbongkar** | Dokumentasikan: ini **hanya penyamaran UX**, bukan keamanan. Keamanan = Auth + Rules. Jangan taruh data sensitif di halaman admin tanpa auth. |
-| **Kunci Firebase “terbuka”** | Normal untuk Firebase web. Keamanan ada di Rules + pembatasan domain/referrer API key di Google Cloud Console. |
+| **Ucapan spam/kotor** | Rules batasi panjang; admin bisa `delete`/set `isHidden`. |
+| **Akses admin oleh orang lain** | Firebase Auth Google sign-in; cek email == `NEXT_PUBLIC_ADMIN_EMAIL` di client (gate) **DAN** rules cek email (penegak sebenarnya). |
+| **Path admin tersembunyi tapi terbongkar** | Hanya penyamaran UX, bukan keamanan. Keamanan = Auth + Rules. |
+| **Kunci Firebase ?terbuka?** | Normal untuk Firebase web. Keamanan di Rules + pembatasan domain/referrer API key. |
 | **Kebocoran data guests** | Koleksi `guests` read/write admin saja; tidak simpan nomor HP. |
-| **Open redirect / link injection** | Link WhatsApp dibangun sebagai `https://wa.me/?text=` + `encodeURIComponent` (tanpa nomor). Link Maps hanya dari config (bukan input user). |
+| **Open redirect / link injection** | Link WA `https://wa.me/?text=` + `encodeURIComponent` (tanpa nomor). Link Maps hanya dari config. |
+| **Audio/lirik berhak cipta** | Template tidak membundel lagu/lirik asli. `public/audio/` publik saat deploy; pemilik wajib punya izin. Dokumentasikan di README/PLAN. |
 | **Dependency risk** | Lockfile, audit berkala (`npm audit`), minimal dependency. |
 
 ### 6.2 Keamanan form (client-side)
 - Validasi input (required, max length, enum).
-- Field honeypot tersembunyi; jika terisi, kiriman diabaikan diam-diam.
-- Jeda minimal 30 detik antar kiriman dari browser yang sama (waktu terakhir di `localStorage`, dibungkus try/catch).
+- Honeypot tersembunyi; jika terisi, abaikan diam-diam.
+- Jeda minimal 30 detik antar kiriman (localStorage, try/catch).
 - Tombol submit disable saat loading + masa jeda.
 - Pesan error generik (jangan bocorkan detail internal).
 - Sanitasi whitespace/trim sebelum kirim.
 
-### 6.3 Firebase Auth
-- Aktifkan provider Google di Firebase Auth.
-- Batasi domain authorized (domain GitHub Pages klien).
-- Perlindungan form ada di honeypot, jeda 30 detik, dan validasi Rules.
-
-### 6.4 Header/privasi (keterbatasan GitHub Pages)
-- GitHub Pages tidak mendukung custom security headers penuh. Mitigasi utama ada di aplikasi + Firebase Rules.
+### 6.3 Firebase Auth & header
+- Aktifkan provider Google; batasi authorized domains (domain GitHub Pages).
+- GitHub Pages tidak mendukung custom security headers penuh; mitigasi utama di aplikasi + Firebase Rules.
 - Jangan muat script pihak ketiga yang tidak perlu; hanya Firebase + font (self-host).
 
----
-
+### 6.4 Kepemilikan lagu/lirik (penting)
+- Pemilik proyek memasukkan sendiri file audio & lirik. File di `public/` ikut ter-deploy dan bisa diunduh publik.
+- Tanggung jawab izin/lisensi lagu & lirik ada pada pemilik proyek. Template/penulis kode tidak menyertakan materi berhak cipta.
 ## 7) Rencana deployment GitHub Pages
 
 ### 7.1 Konfigurasi Next.js (static export)
@@ -527,120 +616,105 @@ Gunakan checklist ini setiap kali menduplikasi template untuk klien baru.
 
 ---
 
-## 9) Tahapan build berurutan
 
-> Setiap tahap selesai harus bisa di-commit dan diverifikasi. Jangan lanjut tahap berikutnya sebelum kriteria selesai terpenuhi.
+## 9) Tahapan build berurutan (revisi, di atas kode yang sudah ada)
 
-### Tahap 1 — Setup & Config
-- **Tujuan:** Fondasi proyek siap build static, struktur folder, dan satu sumber konfigurasi.
-- **File yang disentuh (rencana):** `package.json`, `next.config.ts`, `tsconfig.json`, `tailwind.config.ts`, `postcss.config.*`, `src/app/layout.tsx`, `src/app/globals.css`, `src/app/page.tsx` (placeholder), `src/config/wedding.ts`, `src/lib/theme/fonts.ts`, `src/types/*`, `.env.example`, `.gitignore`, `public/` aset dummy.
+> Situs dasar sudah online. Tiap tahap adalah **perubahan incremental** yang bisa di-commit dan diverifikasi. Jangan lanjut sebelum kriteria selesai terpenuhi. Jangan sentuh area yang tidak terkait (admin/Firebase/section isi tetap) kecuali disebut.
+
+### Tahap 1 ? Fondasi desain & config lirik (tanpa ubah perilaku)
+- **Tujuan:** menyiapkan token/font/struktur data lirik dan aset panduan, tanpa memecah build.
+- **File disentuh:** `src/lib/theme/fonts.ts` (tambah Reenie Beanie + `--font-hand`), `tailwind.config.ts`/`globals.css` (token warna krem/gelap untuk cover+overlay), `src/types/index.ts` (tipe `LyricConfig`), `src/config/lyrics.ts`, `src/config/lyrics.example.ts` (BARU), `public/audio/README.md` (BARU), `README.md` (bagian "Cara memasukkan lagu dan lirik"). 
 - **Kriteria selesai:**
-  - `npm run build` sukses menghasilkan static export (`out/`).
-  - `output: 'export'`, `images.unoptimized`, `basePath/assetPrefix` terbaca dari env.
-  - `wedding.ts` berisi seluruh data dummy + typed.
-  - `.env.example` mendokumentasikan semua env (termasuk basePath `/wedding-ilham-diana`).
-  - `fonts.ts` memuat Yellowtail, Fraunces, DM Sans (swap + subset latin) dengan fallback; tidak ada font ke-4.
-- **Peran agent yang cocok:** `general` / implementer setup (Next.js + Tailwind + TS).
+  - `npm run build` tetap lulus. Font Reenie Beanie ter-load via next/font (swap, latin) tanpa menambah font lain yang tak perlu.
+  - `lyrics.ts` berisi contoh netral (bukan lirik asli) + `audioSrc` placeholder; format tervalidasi tipe.
+  - README menjelaskan langkah isi lagu/lirik + peringatan lisensi & bahwa `public/` publik.
+- **Peran agent:** `general` (frontend/config).
 
-### Tahap 2 — Desain Sistem & Cover
-- **Tujuan:** Menerapkan tema visual (gelap-hangat 70-an, grain, tipografi) dan membangun cover + gate “Buka Undangan”.
-- **File yang disentuh:** `src/app/globals.css`, `tailwind.config.ts`, `src/components/layout/*`, `src/components/cover/*`, `src/components/ui/Button.tsx`, `src/lib/utils/guest.ts`, `src/app/page.tsx`.
+### Tahap 2 ? Revisi Cover amplop
+- **Tujuan:** ganti cover gelap saat ini menjadi cover amplop krem sesuai wireframe.
+- **File disentuh:** `src/components/cover/CoverHero.tsx` (refactor -> `EnvelopeCover`/struktur baru), `src/app/globals.css` (style cover/kawung bila perlu), `src/config/wedding.ts` (pastikan field label cover tersedia; jangan ubah konten lain), `src/components/WeddingApp.tsx` (penyesuaian props/state buka).
 - **Kriteria selesai:**
-  - Cover tampil mobile-first sesuai wireframe; nama tamu dari `?to=` ter-decode + aman (XSS-safe), default “Tamu Undangan”.
-  - Tombol “Buka Undangan” membuka isi (state) dan memicu musik (hook disiapkan).
-  - Token warna/typography/overlay grain konsisten; `prefers-reduced-motion` dihormati.
-- **Peran agent yang cocok:** `general` (UI/frontend) + review visual manual.
+  - Cover tampil krem + lipatan SVG + pita kawung atas/bawah (opasitas ~0.55) + segel pesawat kertas (button, aria-label "Buka undangan", min 44px).
+  - Nama tamu dari `?to=` tampil aman (teks biasa, fallback "Tamu Undangan"); tidak ada `dangerouslySetInnerHTML`.
+  - Klik/tap segel memicu transisi (minimal: cover fade + state terbuka) dan memanggil callback play musik (gesture). Tampilan mobile-first rapi.
+- **Peran agent:** `general` (UI). Verifikasi visual manual.
 
-### Tahap 3 — Section Isi Statis
-- **Tujuan:** Semua section konten tampil lengkap dari `wedding.ts` (tanpa Firebase dulu).
-- **File yang disentuh:** `src/components/sections/*` (Greeting, Couple, LoveStory, Event, Countdown, Gallery, Gift, Closing), `src/components/ui/*`, `src/lib/utils/date.ts`, `src/hooks/useCountdown.ts`, `src/hooks/useAudio.ts`.
+### Tahap 3 ? Mesin audio + sinkron lirik
+- **Tujuan:** pemutaran klip loop + sinkron bait, dengan fallback aman.
+- **File disentuh:** `src/hooks/useLyricSync.ts` (BARU) / refactor `useAudio.ts`, `src/components/sections/MusicPlayer.tsx` (atau ganti ke `MusicControl`), `src/components/WeddingApp.tsx`.
 - **Kriteria selesai:**
-  - Semua section sesuai wireframe dan mengambil data dari `wedding.ts`.
-  - Countdown akurat terhadap tanggal config; state “hari H telah tiba”.
-  - Galeri bisa dibuka (lightbox) dan ramah mobile.
-  - Tombol “Salin Nomor” rekening berfungsi.
-  - Tombol “Tambah ke Kalender” menghasilkan file `.ics` yang benar.
-  - Musik latar play setelah klik buka, ada kontrol pause/play; tidak autoplay sebelum interaksi.
-  - Link Google Maps bekerja.
-- **Peran agent yang cocok:** `general` (frontend). Bisa paralel per section karena baca dari config yang sama.
+  - Audio diputar dari `lyricsConfig.audioSrc`, hanya rentang `clip`, loop ke `start` saat `>= end`. Bait aktif ditentukan dari `currentTime` terhadap `from/to`.
+  - Jika file audio tidak ada/gagal load/play ditolak: `audioOk=false`, tampil catatan fallback, adegan pakai timer durasi per bait; tidak ada error fatal.
+  - Play/pause bekerja; pause menghentikan timer fallback juga. Tidak ada autoplay sebelum gesture buka.
+- **Peran agent:** `general` (frontend). Review manual dengan file audio dummy lokal.
 
-### Tahap 4 — Firestore RSVP & Ucapan
-- **Tujuan:** Form RSVP dan Ucapan & Doa tersimpan ke Firestore dan ucapan tampil publik.
-- **File yang disentuh:** `src/lib/firebase/client.ts`, `firestore.ts`, `src/components/sections/RSVPSection.tsx`, `WishesSection.tsx`, `src/types/*`, `firebase/firestore.rules` (draf).
+### Tahap 4 ? Adegan lirik fase 1
+- **Tujuan:** layar lirik gelap bergantian kiri/kanan dengan animasi pesawat.
+- **File disentuh:** `src/components/lyric/LyricScene.tsx` (BARU), `PaperPlane.tsx` (BARU), `src/components/WeddingApp.tsx`, `globals.css`.
 - **Kriteria selesai:**
-  - Submit RSVP menyimpan dokumen valid ke `rsvps` (dengan `serverTimestamp`).
-  - Submit ucapan menyimpan ke `wishes` dan ucapan tampil (urut terbaru, **semua bisa diakses via pagination** 10 per halaman).
-  - Validasi client-side (panjang/required/enum) + pesan error/sukses jelas.
-  - Rules draf lolos review logika (create publik tervalidasi, read rsvps tertutup).
-  - Tanpa API routes/server actions.
-- **Peran agent yang cocok:** `general` (frontend + Firebase client). Review rules oleh agent yang teliti soal security.
+  - Latar gelap #15110e, font Reenie Beanie, bait kiri (~17% dari atas) / kanan (~20% dari dasar) bergantian, max 2 baris.
+  - Pesawat melintas mengganti bait (melengkung saat launch dari segel; menyilang saat ganti bait) sesuai prototipe; bait lama hilang saat pesawat melintas, bait baru muncul sisi seberang.
+  - Foto prewedding slot tengah tampil. Tombol "Lewati" (>=44px) masuk fase 2. `prefers-reduced-motion`: tanpa gerak melengkung, cukup fade.
+- **Peran agent:** `general` (UI/animasi).
 
-### Tahap 5 — Admin, CSV RSVP & Pembuat Link Tamu
-- **Tujuan:** Halaman admin tersembunyi untuk klien non-teknis.
-- **File yang disentuh:** `src/app/[adminPath]/page.tsx` (atau pola yang dipilih), `src/components/admin/*`, `src/lib/firebase/auth.ts`, `src/lib/utils/csv.ts`, `src/lib/utils/wa.ts`, `src/hooks/useAuth.ts`, `src/hooks/useGuests.ts`.
+### Tahap 5 ? Fase 2: konten scroll + lirik overlay kotak kaca
+- **Tujuan:** integrasikan isi undangan yang sudah ada di bawah/bersama overlay lirik.
+- **File disentuh:** `src/components/lyric/LyricOverlay.tsx` (BARU) / gabung dengan LyricScene via mode, `LyricControls.tsx` (BARU), `WeddingApp.tsx`, `globals.css`, penyesuaian kecil layout section agar padding-top ~140px & bottom aman.
 - **Kriteria selesai:**
-  - Route admin hanya bisa dipakai setelah Google sign-in dan email cocok `NEXT_PUBLIC_ADMIN_EMAIL` (= `zahid10223030@student.sttcipasung.ac.id` untuk klien pertama); selain itu akses ditolak dengan pesan jelas.
-  - Ringkasan menampilkan jumlah RSVP, total tamu hadir (sum guestCount untuk hadir), jumlah ucapan.
-  - Unduh CSV RSVP berisi kolom: nama, status hadir, jumlah orang, waktu.
-  - Pembuat Link Tamu: input satu nama / banyak nama (satu per baris) → menghasilkan link `SITE_URL + BASE_PATH + ?to=`; per nama ada “Salin link”, “Salin pesan”, “Kirim via WhatsApp” (wa.me tanpa nomor).
-  - Template pesan bisa diubah (placeholder `{nama}`, `{link}`); default formal dari config menyebut “Ilham dan Diana”. Perubahan disimpan di `localStorage` (fallback config) agar klien non-teknis tidak perlu menyentuh Firestore/kode.
-  - Daftar tamu tersimpan di Firestore `guests`: pencarian, hapus, toggle “sudah dikirim”.
-  - Semua label UI admin dalam Bahasa Indonesia, tombol besar, ramah HP.
-- **Peran agent yang cocok:** `general` (frontend + Firebase). Ini tahap paling kompleks (state + auth + CRUD).
+  - Konten section (yang sudah ada) tampil scrollable di atas latar gelap; kartu/teks kontras >= 4.5:1.
+  - Lirik tetap tampil di depan konten (fixed): kiri atas (~36px), kanan bawah (di atas kontrol). Kotak kaca organik (radius asimetris), blur+fallback pekat, `pointer-events:none`, hanya opacity fade (tanpa animasi bentuk/transform).
+  - Tombol mode lirik (depan/latar/mati) & jeda musik di sudut bawah; default tamu = depan. Mode switch disembunyikan kecuali `?demo=1`.
+  - Tidak ada regresi RSVP/ucapan/admin/countdown/galeri.
+- **Peran agent:** `general` (frontend). Cek manual scroll + klik form di bawah overlay.
 
-### Tahap 6 — Keamanan & QA
-- **Tujuan:** Memperkeras keamanan dan memastikan kualitas.
-- **File yang disentuh:** `firebase/firestore.rules`, komponen form, `guest.ts`, README/notes di PLAN (update bila perlu).
+### Tahap 6 ? Hardening, a11y, performa, deploy
+- **Tujuan:** rapikan kualitas dan pastikan aman dipakai di HP.
+- **File disentuh:** komponen lirik/cover terkait, `globals.css`, `README.md`, (opsional) `next.config.ts` hanya bila perlu header/asset, rules tidak berubah.
 - **Kriteria selesai:**
-  - Honeypot, jeda 30 detik, dan disable tombol submit berfungsi di form RSVP dan ucapan.
-  - Rules final diuji skenario: publik bisa create rsvp/wishes valid; publik tidak bisa read rsvps/guests; non-admin tidak bisa read/write admin data; admin bisa.
-  - Uji XSS manual: `?to=<img onerror=...>` tampil sebagai teks biasa.
-  - Uji form: payload terlalu panjang/field salah ditolak rules.
-  - Audit aksesibilitas dasar (kontras, focus, label form, tombol).
-  - `npm run build` bersih; cek ukuran bundle wajar.
-- **Peran agent yang cocok:** `general` untuk implementasi; review terpisah (self-review checklist) untuk rules.
+  - `prefers-reduced-motion` dipatuhi (cover/lirik/pesawat). Kontras dicek. Tombol >=44px, label aria pada segel/kontrol.
+  - `npm run build` lulus (static export). Tidak ada asset audio wajib (fallback jalan). Ukuran bundle wajar; gambar lazy.
+  - Uji manual: `?to=` aman, buka undangan memulai musik, Lewati, scroll fase 2, overlay tidak blokir klik, mode demo `?demo=1`.
+  - Verifikasi di GitHub Pages (basePath) aset/audio path benar.
+- **Peran agent:** `general` + self-review checklist.
 
-### Tahap 7 — Deployment
-- **Tujuan:** Otomatis deploy ke GitHub Pages.
-- **File yang disentuh:** `.github/workflows/deploy-pages.yml`, `next.config.ts` (finalisasi basePath), `public/404.html` (jika diperlukan), README singkat deploy.
-- **Kriteria selesai:**
-  - Workflow hijau di GitHub Actions; site terbit di GitHub Pages.
-  - Aset (gambar/audio/font) termuat benar dengan basePath.
-  - Buka URL dengan `?to=` berfungsi di production.
-  - Admin bisa login di domain production.
-  - Dokumen env/variables di repo jelas.
-- **Peran agent yang cocok:** `general` (devops ringan). Verifikasi manual di URL produksi.
+### Tahap 7 (akhir) ? Polesan dekoratif (opsional, perlu persetujuan)
+- **Tujuan:** tambah dekorasi tipis sesuai bagian 4.8 tanpa mengganggu fungsi.
+- **File disentuh:** komponen dekoratif kecil terpisah + CSS; tidak menyentuh logika data.
+- **Kriteria selesai:** memenuhi aturan 4.8 (<=3 elemen/layar, tepi saja, pointer-events none, 1 gerak lambat, reduced-motion off). Disetujui dulu sebelum build.
+- **Peran agent:** `general` (UI) setelah persetujuan.
 
 ### Dependensi antar tahap
-- 1 → 2 → 3 dapat berurutan; 4 butuh 1 (config/firebase) + 3 (section RSVP/Wishes).
-- 5 butuh 4 (Firestore & auth dasar) + util dari 3.
-- 6 melintang tapi finalisasi setelah 4 & 5.
-- 7 terakhir setelah build stabil.
-
----
+- 1 ? 2 ? 3 ? 4 ? 5 ? 6 ? (7 opsional). 3 wajib sebelum 4/5. 5 bergantung pada section isi existing (sudah ada). Tahap 6 mencakup verifikasi deploy Pages yang sudah live.
 
 ## 10) Risiko dan pertanyaan terbuka
 
 ### Risiko
-1. **Kuota Firestore hari H:** 500 tamu membuka berkali-kali bisa mendekati 50k reads/hari. *Mitigasi (sudah disepakati):* semua ucapan tetap tampil tapi lewat pagination 10/ halaman, tanpa realtime listener, cache sesi.
-3. **Email admin di Rules hardcoded:** sudah diisi untuk klien pertama, tapi harus diedit/tambah per klien berikutnya. *Mitigasi:* checklist onboarding; opsi lanjutan custom claim.
-4. **Path admin “tersembunyi” bukan keamanan:** bisa bocor lewat bundle JS. *Mitigasi:* tegaskan di dokumen; kunci data dengan Auth+Rules.
-5. **GitHub Pages basePath:** salah set menyebabkan asset 404. *Mitigasi:* satu env `NEXT_PUBLIC_BASE_PATH`, uji build dengan basePath.
-6. **Ukuran gambar/audio:** memperlambat load di HP. *Mitigasi:* kompres webp/mp3 bitrate wajar, lazy-load galeri, audio preload none.
-7. **Autoplay musik diblokir browser:** kebijakan browser berbeda. *Mitigasi:* play hanya setelah gesture “Buka Undangan” (user interaction) + tombol play/pause manual.
-8. **Perbedaan zona waktu tanggal acara:** countdown salah jika timezone ambigu. *Mitigasi:* simpan tanggal ISO dengan offset (+07:00 WIB) di config dan dokumentasikan.
-9. **Pagination ucapan:** jika jumlah ucapan sangat banyak, tombol “Muat lebih banyak” bisa diganti nomor halaman; desain hook `usePaginatedWishes` sudah disiap agar mudah diubah.
+1. **Hak cipta lirik/audio (tinggi, non-teknis):** lirik dan rekaman lagu dilindungi hak cipta. *Mitigasi:* template tidak membundel lagu/lirik asli; sediakan `lyrics.example.ts` + README; pemilik wajib punya izin; file di `public/` publik saat deploy.
+2. **Kinerja `backdrop-filter` di HP murah:** blur bisa menurunkan FPS. *Mitigasi:* blur kecil (10px) hanya pada 2 kotak kecil; `@supports` fallback ke latar pekat tanpa blur; sediakan opsi "tanpa blur" (modifier/class/config) untuk perangkat lemah; overlay tanpa transform/animasi bentuk.
+3. **Kedip overlay akibat animasi bentuk+blur:** perubahan `border-radius`/transform saat backdrop-filter aktif bisa flicker. *Mitigasi (keputusan desain):* overlay hanya fade opacity; radius statis per sisi; tanpa transform.
+4. **Sinkronisasi waktu lirik meleset:** `from/to` manual bisa tidak pas. *Mitigasi:* format sederhana di `lyrics.ts`, panduan cara catat waktu di README, fallback timer saat audio gagal, loop klip dengan batas jelas.
+5. **Autoplay diblokir browser:** audio tidak boleh start tanpa gesture. *Mitigasi:* play hanya dipanggil di handler klik segel "Buka undangan"; tombol play/pause manual; fallback timer+catatan jika play ditolak.
+6. **Loop klip melompat (tanpa fade):** terdengar patah. *Mitigasi:* catat sebagai keterbatasan; rencana perbaikan opsional (fade boundary) di polesan; pilih titik clip yang natural.
+7. **Overlay menutupi konten/interaksi:** kotak lirik bisa menghalangi klik. *Mitigasi:* `pointer-events:none` pada overlay; padding-top ~140px & padding-bottom konten; ukuran kotak fit-content max-width terbatas.
+8. **Ukuran file audio:** memperlambat load. *Mitigasi:* sarankan MP3 96?128kbps, durasi klip pendek; `preload` sesuai kebutuhan; audio di-load saat butuh.
+9. **Kuota Firestore hari H:** tetap seperti sebelumnya. *Mitigasi:* pagination 10/halaman, tanpa realtime listener, cache sesi.
+10. **Email admin di Rules hardcoded:** harus diedit per klien. *Mitigasi:* checklist onboarding.
+11. **Path admin ?tersembunyi? bukan keamanan:** terbaked di bundle. *Mitigasi:* Auth + Rules.
+12. **GitHub Pages basePath:** salah set -> aset 404. *Mitigasi:* `NEXT_PUBLIC_BASE_PATH` tunggal; `assetPath()`/basePath-safe untuk audio & gambar.
+13. **Perbedaan zona waktu tanggal acara:** countdown salah jika timezone ambigu. *Mitigasi:* ISO + offset (+07:00) di config.
+14. **Regresi fitur yang sudah live:** perubahan cover/flow bisa merusak RSVP/admin. *Mitigasi:* tahap incremental, jangan sentuh admin/Firebase; verifikasi Tahap 6.
 
-### Pertanyaan terbuka (sisa; tidak menghalangi mulai build)
-1. **Username GitHub** pemilik repo `wedding-ilham-diana` — dipakai untuk `NEXT_PUBLIC_SITE_URL` final.
-2. **Slug admin unik** (`NEXT_PUBLIC_ADMIN_PATH`) — sarankan string acak pendek, mis. `rsvp-ilham-diana-x7k2`; bisa diganti kapan saja sebelum deploy.
-4. **Konten dummy "Ilham & Diana"**: tanggal/lokasi/rekening/foto dummy boleh pakai nilai contoh dulu? (iya sesuai keputusan "full dummy").
+### Pertanyaan terbuka (perlu konfirmasi, tidak menghalangi mulai tahap 1-3)
+1. **Kontrol mode lirik untuk tamu:** rencana default = **disembunyikan** (tamu selalu "depan"), muncul hanya dengan `?demo=1`. Konfirmasi: setuju disembunyikan untuk tamu?
+2. **Lirik & audio:** pemilik akan mengisi `src/config/lyrics.ts` dan menaruh file di `public/audio/` saat finalisasi (nama file & waktu bait ditentukan pemilik). Perlu format/alat bantu pencatat waktu (mis. catat detik manual) dicontohkan di README ? sudah direncanakan.
+3. **Foto prewedding fase 1:** pakai aset mana dari `public/images/` (atau placeholder)? (default: gambar yang sudah ada di config/galeri).
+4. **Username GitHub** untuk `NEXT_PUBLIC_SITE_URL` final (sudah ada di env deploy; sekadar konfirmasi).
+5. **Slug admin unik** (`NEXT_PUBLIC_ADMIN_PATH`) jika belum final.
 
-> Sudah diputuskan: repo `wedding-ilham-diana`, basePath `/wedding-ilham-diana`, email admin `zahid10223030@student.sttcipasung.ac.id`, perlindungan form via honeypot + jeda 30 detik + Rules, pesan WA formal menyebut Ilham & Diana, full dummy, ucapan langsung tampil + pagination, RSVP 1–5 orang, 3 font (Yellowtail/Fraunces/DM Sans) via `fonts.ts`, custom domain didukung ke depan.
-
-### Definisi “selesai” proyek (MVP)
-- Semua section tampil dari config dummy.
-- RSVP & ucapan tersimpan dan terbaca sesuai rules.
-- Admin bisa login (email whitelist), lihat ringkasan, unduh CSV, buat & kelola link tamu.
-- Deploy otomatis ke GitHub Pages berjalan.
-- Onboarding klien baru bisa dilakukan hanya dengan edit `wedding.ts` + env + rules email + ganti aset.
+### Definisi ?selesai? (MVP revisi)
+- Alur Cover krem -> Adegan lirik -> Isi undangan berfungsi end-to-end.
+- `?to=` aman; segel membuka, memulai musik (gesture), animasi pesawat jalan.
+- Lirik sinkron klip (atau fallback timer) dan tetap tampil di depan konten fase 2 (kotak kaca, non-blocking).
+- RSVP/ucapan/admin tetap berfungsi seperti sebelumnya.
+- Build static lulus; deploy GitHub Pages OK (basePath benar).
+- Onboarding lirik/audio: pemilik cukup edit `src/config/lyrics.ts` + taruh file di `public/audio/` (tanpa sentuh komponen).

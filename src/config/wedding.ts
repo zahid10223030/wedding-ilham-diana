@@ -82,8 +82,8 @@ export const weddingConfig: WeddingConfig = {
     ],
   },
   music: {
-    src: "/audio/latar-dummy.wav",
-    title: "Lagu Pengiring (dummy)",
+    src: "/audio/lagu.mp3",
+    title: "Lagu Pengiring",
   },
   wishes: {
     defaultTemplate:

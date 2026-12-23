@@ -36,5 +36,19 @@ npm run typecheck
 - Terapkan `firebase/firestore.rules` di Firebase Console.
 - Ganti email admin di rules untuk klien baru.
 
+## Cara memasukkan lagu dan lirik
+
+Adegan lirik dan lirik di depan isi undangan dibaca dari **satu file**: `src/config/lyrics.ts`.
+
+1. **Letakkan file audio** di `public/audio/` (proyek ini memakai `lagu.mp3`; format disarankan MP3 sekitar 96–128 kbps). File lama `latar-dummy.wav` boleh dibiarkan atau diganti.
+2. **Set `audioSrc`** di `src/config/lyrics.ts` ke path file tersebut, mis. `"/audio/lagu.mp3"`. Path otomatis mengikuti `NEXT_PUBLIC_BASE_PATH` untuk GitHub Pages.
+3. **Tentukan rentang klip** `clip: { start, end }` dalam detik — hanya bagian ini yang diputar lalu diulang.
+4. **Catat waktu tiap bait:** putar lagu, pause tepat saat satu baris mulai dinyanyikan, catat detiknya sebagai `from`; lanjut sampai baris selesai, catat sebagai `to`. Ulangi untuk setiap baris. Nilai boleh desimal (mis. `12.5`).
+5. **Isi `lines`** di `src/config/lyrics.ts`: urut berdasarkan waktu, bergantian `side: "L"` dan `"R"`, `lines` berisi **1–2 baris** teks. Pastikan urut naik, tidak tumpang tindih, `clip.start <= from[0]`, dan `to[terakhir] <= clip.end`.
+6. **Kalibrasi manual:** nilai `from`/`to` bawaan di `lyrics.ts` hanyalah usulan awal (merata 4 detik/baris) yang ditandai `// KALIBRASI`. Dengarkan lagunya lalu sesuaikan sampai pas dengan vokal. Format bisa dilihat di `src/config/lyrics.example.ts`.
+7. **Uji:** jika file tidak ada atau gagal diputar, adegan tetap berjalan memakai timer dan menampilkan catatan — bukan error fatal.
+
+> **Izin & lisensi:** file di `public/` ikut ter-deploy dan bisa diunduh publik. Tanggung jawab izin atas lagu dan lirik ada pada pemilik proyek.
+
 ## Struktur konten
 Lihat `PLAN.md` untuk arsitektur lengkap, checklist onboarding, dan tahapan build.

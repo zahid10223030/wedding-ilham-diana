@@ -4,10 +4,20 @@
 
 :root {
   color-scheme: dark;
+  --paper: #f6eedd;
+  --paper-2: #ebdfc6;
+  --ink: #2b2118;
+  --muted-ink: #5a4f40;
+  --night: #15110e;
+  --cream: #eadfc8;
+  --cream-2: #c9bca4;
+  --gold: #a97c3d;
+  --seal: #8a5a2b;
 }
 
 html {
   scroll-behavior: smooth;
+  scroll-padding-top: env(safe-area-inset-top, 0px);
 }
 
 body {
@@ -16,8 +26,8 @@ body {
 }
 
 ::selection {
-  background: #c48a4a;
-  color: #14110f;
+  background: #a97c3d;
+  color: #15110e;
 }
 
 @layer components {
@@ -34,16 +44,20 @@ body {
   }
 
   .surface-card {
-    @apply rounded-2xl border border-wood/70 bg-elevated/80 p-5 shadow-warm backdrop-blur-sm;
+    @apply rounded-2xl border border-wood/70 bg-elevated/80 p-5 shadow-warm;
   }
 
   .field {
-    @apply w-full rounded-xl border border-wood bg-night/70 px-4 py-3 text-sm text-cream outline-none transition placeholder:text-muted/60 focus:border-amber focus:ring-2 focus:ring-amber/20;
+    @apply w-full rounded-xl border border-wood bg-night/70 px-4 py-3 text-sm text-cream outline-none transition placeholder:text-muted/60 focus:border-gold focus:ring-2 focus:ring-gold/20;
   }
 
   .warm-gradient {
     background-image: radial-gradient(circle at 20% 10%, rgba(196, 138, 74, 0.18), transparent 45%),
       radial-gradient(circle at 90% 80%, rgba(58, 42, 31, 0.85), transparent 55%);
+  }
+
+  .pill-button {
+    @apply inline-flex min-h-[44px] items-center justify-center rounded-full border border-cream-2 bg-transparent px-5 text-sm text-cream transition-colors hover:bg-cream/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold;
   }
 }
 
@@ -52,7 +66,7 @@ body {
   inset: 0;
   z-index: 40;
   pointer-events: none;
-  opacity: 0.07;
+  opacity: 0.05;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
@@ -69,9 +83,114 @@ body {
   to { opacity: 1; transform: translateY(0); }
 }
 
+/* ===== COVER amplop (fase 0) ===== */
+.cover-envelope {
+  background: radial-gradient(ellipse at 50% 30%, #fbf5e8, var(--paper));
+  color: var(--ink);
+}
+
+.kawung-strip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 28px;
+  opacity: 0.55;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Cg fill='none' stroke='%23a97c3d'%3E%3Cellipse cx='14' cy='7' rx='3.5' ry='6.5'/%3E%3Cellipse cx='14' cy='21' rx='3.5' ry='6.5'/%3E%3Cellipse cx='7' cy='14' rx='6.5' ry='3.5'/%3E%3Cellipse cx='21' cy='14' rx='6.5' ry='3.5'/%3E%3C/g%3E%3C/svg%3E");
+  background-repeat: repeat-x;
+}
+
+/* ===== Adegan lirik & overlay (fase 1 & 2) ===== */
+.lyric-hand {
+  font-family: var(--font-hand), "Segoe Script", "Bradley Hand", cursive;
+  white-space: pre-line;
+  color: var(--cream);
+}
+
+.lyric-stage-text {
+  font-size: clamp(30px, 8.6vw, 36px);
+  line-height: 1.15;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.8s ease, transform 0.8s ease;
+}
+
+.lyric-stage-text.is-active {
+  opacity: 1;
+  transform: none;
+}
+
+.bob-plane {
+  animation: plane-bob 4s ease-in-out infinite;
+}
+
+@keyframes plane-bob {
+  50% { transform: translate(-6px, -10px) rotate(-4deg); }
+}
+
+/* Overlay kotak kaca (fase 2): HANYA opacity, TANPA transform / animasi bentuk */
+.lyric-glass {
+  position: absolute;
+  width: fit-content;
+  max-width: min(70%, 290px);
+  padding: 12px 26px;
+  font-size: clamp(26px, 7.4vw, 30px);
+  line-height: 1.15;
+  background: rgba(21, 17, 14, 0.78);
+  border: 1px solid rgba(201, 188, 164, 0.18);
+  box-shadow: 0 0 0 6px rgba(234, 223, 200, 0.06), 0 8px 24px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  transition: opacity 0.5s ease;
+  will-change: opacity;
+  backface-visibility: hidden;
+  pointer-events: none;
+}
+
+.lyric-glass.is-active {
+  opacity: 0.85;
+}
+
+.lyric-glass-left {
+  border-radius: 62% 38% 54% 46% / 48% 58% 42% 52%;
+}
+
+.lyric-glass-right {
+  border-radius: 38% 62% 46% 54% / 58% 48% 52% 42%;
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .lyric-glass:not(.no-blur) {
+    background: rgba(21, 17, 14, 0.5);
+    -webkit-backdrop-filter: blur(10px) saturate(1.1);
+    backdrop-filter: blur(10px) saturate(1.1);
+  }
+}
+
+/* Fallback kinerja HP murah: tanpa blur */
+.lyric-glass.no-blur {
+  background: rgba(21, 17, 14, 0.78);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.lyric-overlay {
+  transition: opacity 0.6s ease;
+}
+
+.lyric-overlay.mode-front { opacity: 1; z-index: 35; }
+.lyric-overlay.mode-back { opacity: 0.3; z-index: 5; }
+.lyric-overlay.mode-off { opacity: 0; z-index: 5; }
+
+.content-front-spacing {
+  padding-top: 140px;
+  padding-bottom: 120px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .reveal { animation: none; }
+  .bob-plane { animation: none; }
+  .lyric-stage-text { transform: none; }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;

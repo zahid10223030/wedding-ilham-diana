@@ -5,18 +5,26 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        night: "#14110F",
+        night: "#15110E",
         elevated: "#1C1815",
         wood: "#3A2A1F",
         amber: {
           DEFAULT: "#C48A4A",
           soft: "#D9A86C",
         },
-        cream: "#F3E8D7",
-        muted: "#B8A999",
+        cream: "#EADFC8",
+        "cream-2": "#C9BCA4",
+        muted: "#C9BCA4",
+        paper: "#F6EEDD",
+        "paper-2": "#EBDFC6",
+        ink: "#2B2118",
+        "muted-ink": "#5A4F40",
+        gold: "#A97C3D",
+        seal: "#8A5A2B",
         danger: "#C45C5C",
       },
       fontFamily: {
+        hand: ["var(--font-hand)", "Segoe Script", "Bradley Hand", "cursive"],
         script: ["var(--font-script)", "Segoe Script", "Brush Script MT", "cursive"],
         display: ["var(--font-display)", "Georgia", "Times New Roman", "serif"],
         body: ["var(--font-body)", "Helvetica Neue", "Arial", "sans-serif"],
