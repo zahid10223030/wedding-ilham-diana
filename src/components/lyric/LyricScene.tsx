@@ -74,14 +74,58 @@ export function LyricScene({ activeIndex, visible, onSkip, flyRef, launchOrigin 
     >
       {/* Slot foto prewedding vertikal di tengah */}
       <div
-        className="absolute left-1/2 top-1/2 flex h-[240px] w-[150px] -translate-x-1/2 -translate-y-1/2 items-center justify-center overflow-hidden rounded bg-gradient-to-br from-[#3a2d22] to-[#1d1611] transition-opacity duration-1000"
-        style={{ opacity: visible ? 1 : 0 }}
+        className="absolute left-1/2 top-1/2 transition-opacity duration-1000"
+        style={{ opacity: visible ? 1 : 0, transform: "translate(-50%, -50%)" }}
       >
-        <img
-          src={assetPath(weddingConfig.gallery[0] ?? weddingConfig.cover.image)}
-          alt="Foto prewedding"
-          className="h-full w-full object-cover opacity-80"
+        {/* Mat kertas halus di belakang foto (dekorasi statis) */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -inset-3 rounded-[3px] bg-[#efe3c9]/90 shadow-[0_10px_28px_rgba(0,0,0,0.35)]"
+          style={{ transform: "rotate(-2.2deg)" }}
         />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -inset-3 rounded-[3px] border border-[#c9b28a]/45"
+          style={{ transform: "rotate(-2.2deg)" }}
+        />
+        {/* Ornamen sudut kecil (kawung) - tepi saja, redup */}
+        <svg
+          aria-hidden="true"
+          className="pointer-events-none absolute -left-6 -top-6 text-cream-2/30"
+          width="44"
+          height="44"
+          viewBox="0 0 28 28"
+          fill="none"
+          stroke="currentColor"
+        >
+          <ellipse cx="14" cy="7" rx="3.5" ry="6.5" />
+          <ellipse cx="14" cy="21" rx="3.5" ry="6.5" />
+          <ellipse cx="7" cy="14" rx="6.5" ry="3.5" />
+          <ellipse cx="21" cy="14" rx="6.5" ry="3.5" />
+        </svg>
+        <svg
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-6 -right-6 text-cream-2/25"
+          width="40"
+          height="40"
+          viewBox="0 0 28 28"
+          fill="none"
+          stroke="currentColor"
+        >
+          <ellipse cx="14" cy="7" rx="3.5" ry="6.5" />
+          <ellipse cx="14" cy="21" rx="3.5" ry="6.5" />
+          <ellipse cx="7" cy="14" rx="6.5" ry="3.5" />
+          <ellipse cx="21" cy="14" rx="6.5" ry="3.5" />
+        </svg>
+
+        <div className="relative flex h-[240px] w-[150px] items-center justify-center overflow-hidden rounded-[2px] border border-[#d8c9a8]/70 bg-gradient-to-br from-[#3a2d22] to-[#1d1611] shadow-inner">
+          <img
+            src={assetPath(weddingConfig.gallery[0] ?? weddingConfig.cover.image)}
+            alt="Foto prewedding"
+            className="h-full w-full object-cover opacity-85"
+          />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-[#f6eedd]/10" />
+        </div>
       </div>
 
       {/* Pesawat kecil melayang di kanan atas */}
@@ -89,18 +133,18 @@ export function LyricScene({ activeIndex, visible, onSkip, flyRef, launchOrigin 
         <PaperPlane size={44} stroke="#eadfc8" />
       </div>
 
-      {/* Bait kiri (turun sedikit dari atas ~17%) */}
+      {/* Bait kiri (turun sedikit dari atas ~17%) - gaya kaca gelap seperti overlay, posisi fase 1 */}
       <div
-        className={`lyric-hand lyric-stage-text absolute ${shown?.side === "L" ? "is-active" : ""}`}
-        style={{ left: "24px", top: "17%", width: "min(62%, 250px)", textAlign: "left" }}
+        className={`lyric-hand lyric-glass-stage lyric-glass-left ${shown?.side === "L" ? "is-active" : ""}`}
+        style={{ left: "24px", top: "17%", textAlign: "left" }}
       >
         {leftText}
       </div>
 
-      {/* Bait kanan (di bawah ~20% dari dasar) */}
+      {/* Bait kanan (di bawah ~20% dari dasar) - gaya kaca gelap seperti overlay, posisi fase 1 */}
       <div
-        className={`lyric-hand lyric-stage-text absolute ${shown?.side === "R" ? "is-active" : ""}`}
-        style={{ right: "24px", bottom: "20%", width: "min(62%, 250px)", textAlign: "right" }}
+        className={`lyric-hand lyric-glass-stage lyric-glass-right ${shown?.side === "R" ? "is-active" : ""}`}
+        style={{ right: "24px", bottom: "20%", textAlign: "right" }}
       >
         {rightText}
       </div>

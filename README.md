@@ -40,7 +40,7 @@ npm run typecheck
 
 Adegan lirik dan lirik di depan isi undangan dibaca dari **satu file**: `src/config/lyrics.ts`.
 
-1. **Letakkan file audio** di `public/audio/` (proyek ini memakai `lagu.mp3`; format disarankan MP3 sekitar 96–128 kbps). File lama `latar-dummy.wav` boleh dibiarkan atau diganti.
+1. **Letakkan file audio** di `public/audio/` (proyek ini memakai `lagu.mp3`; format disarankan MP3 sekitar 96–128 kbps).
 2. **Set `audioSrc`** di `src/config/lyrics.ts` ke path file tersebut, mis. `"/audio/lagu.mp3"`. Path otomatis mengikuti `NEXT_PUBLIC_BASE_PATH` untuk GitHub Pages.
 3. **Tentukan rentang klip** `clip: { start, end }` dalam detik — hanya bagian ini yang diputar lalu diulang.
 4. **Catat waktu tiap bait:** putar lagu, pause tepat saat satu baris mulai dinyanyikan, catat detiknya sebagai `from`; lanjut sampai baris selesai, catat sebagai `to`. Ulangi untuk setiap baris. Nilai boleh desimal (mis. `12.5`).

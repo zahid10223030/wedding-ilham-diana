@@ -88,6 +88,8 @@ export function WeddingApp() {
             className={`relative pb-16 ${phase === "content" && lyricMode === "front" ? "content-front-spacing" : ""}`}
             style={{ opacity: phase === "content" ? 1 : 0, pointerEvents: phase === "content" ? "auto" : "none" }}
           >
+            <div className="content-bg-decor" aria-hidden="true" />
+            <div className="relative z-[1]">
             <div className="mx-auto w-full max-w-3xl space-y-0 px-5 pb-8 pt-8 text-center">
               <p className="text-[11px] uppercase tracking-[0.3em] text-gold">Wilujeng Sumping</p>
               <h1 className="mt-3 font-script text-5xl leading-tight text-cream sm:text-6xl">
@@ -109,6 +111,7 @@ export function WeddingApp() {
             <WishesSection />
             <ClosingSection />
             {note ? <p className="px-5 pb-6 text-center text-xs text-muted">{note}</p> : null}
+            </div>
           </main>
 
           {phase === "content" ? (

@@ -66,8 +66,89 @@ body {
   inset: 0;
   z-index: 40;
   pointer-events: none;
-  opacity: 0.05;
+  opacity: 0.045;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Debu kertas halus (cover) - tipis, tepi, satu gerak lambat */
+.paper-dust {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.22;
+  background-image:
+    radial-gradient(circle at 12% 18%, rgba(169, 124, 61, 0.18) 0 1px, transparent 1px),
+    radial-gradient(circle at 78% 14%, rgba(90, 79, 64, 0.14) 0 1px, transparent 1px),
+    radial-gradient(circle at 84% 72%, rgba(169, 124, 61, 0.14) 0 1.2px, transparent 1.2px),
+    radial-gradient(circle at 18% 82%, rgba(90, 79, 64, 0.12) 0 1px, transparent 1px),
+    radial-gradient(circle at 30% 42%, rgba(169, 124, 61, 0.1) 0 0.8px, transparent 0.8px),
+    radial-gradient(circle at 68% 46%, rgba(90, 79, 64, 0.1) 0 0.8px, transparent 0.8px);
+  background-size: 100% 100%;
+  animation: dust-drift 18s ease-in-out infinite alternate;
+}
+@keyframes dust-drift {
+  from { transform: translateY(0px); }
+  to { transform: translateY(-8px); }
+}
+
+/* Ornamen sudut halus pada kartu isi (statis, tepi saja) */
+.surface-card {
+  position: relative;
+}
+.surface-card::before,
+.surface-card::after {
+  content: "";
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  pointer-events: none;
+  opacity: 0.35;
+}
+.surface-card::before {
+  top: 10px;
+  left: 10px;
+  border-top: 1px solid rgba(201, 188, 164, 0.45);
+  border-left: 1px solid rgba(201, 188, 164, 0.45);
+}
+.surface-card::after {
+  right: 10px;
+  bottom: 10px;
+  border-right: 1px solid rgba(201, 188, 164, 0.35);
+  border-bottom: 1px solid rgba(201, 188, 164, 0.35);
+}
+
+/* Dekorasi latar isi (halus, statis, tepi saja) */
+.content-bg-decor {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(ellipse 60% 35% at 10% 0%, rgba(169, 124, 61, 0.1), transparent 70%),
+    radial-gradient(ellipse 50% 30% at 90% 18%, rgba(58, 42, 31, 0.35), transparent 72%),
+    radial-gradient(ellipse 55% 35% at 85% 100%, rgba(169, 124, 61, 0.08), transparent 72%);
+}
+.content-bg-decor::before,
+.content-bg-decor::after {
+  content: "";
+  position: absolute;
+  width: 160px;
+  height: 160px;
+  opacity: 0.1;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Cg fill='none' stroke='%23c9bca4'%3E%3Cellipse cx='14' cy='7' rx='3.5' ry='6.5'/%3E%3Cellipse cx='14' cy='21' rx='3.5' ry='6.5'/%3E%3Cellipse cx='7' cy='14' rx='6.5' ry='3.5'/%3E%3Cellipse cx='21' cy='14' rx='6.5' ry='3.5'/%3E%3C/g%3E%3C/svg%3E");
+}
+.content-bg-decor::before {
+  top: 0;
+  right: 0;
+  -webkit-mask-image: radial-gradient(circle at top right, #000 0 35%, transparent 72%);
+  mask-image: radial-gradient(circle at top right, #000 0 35%, transparent 72%);
+}
+.content-bg-decor::after {
+  bottom: 80px;
+  left: 0;
+  -webkit-mask-image: radial-gradient(circle at bottom left, #000 0 35%, transparent 72%);
+  mask-image: radial-gradient(circle at bottom left, #000 0 35%, transparent 72%);
 }
 
 .vignette {
@@ -118,6 +199,32 @@ body {
 .lyric-stage-text.is-active {
   opacity: 1;
   transform: none;
+}
+
+/* Fase 1: gaya kaca gelap sama seperti overlay, posisi tetap milik fase 1 */
+.lyric-glass-stage {
+  position: absolute;
+  width: fit-content;
+  max-width: min(70%, 290px);
+  padding: 12px 26px;
+  font-size: clamp(30px, 8.6vw, 36px);
+  line-height: 1.15;
+  background: rgba(21, 17, 14, 0.78);
+  border: 1px solid rgba(201, 188, 164, 0.18);
+  box-shadow: 0 0 0 6px rgba(234, 223, 200, 0.06), 0 8px 24px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  transition: opacity 0.8s ease;
+  will-change: opacity;
+  backface-visibility: hidden;
+  pointer-events: none;
+}
+.lyric-glass-stage.is-active { opacity: 0.9; }
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .lyric-glass-stage:not(.no-blur) {
+    background: rgba(21, 17, 14, 0.5);
+    -webkit-backdrop-filter: blur(10px) saturate(1.1);
+    backdrop-filter: blur(10px) saturate(1.1);
+  }
 }
 
 .bob-plane {
@@ -190,6 +297,7 @@ body {
   html { scroll-behavior: auto; }
   .reveal { animation: none; }
   .bob-plane { animation: none; }
+  .paper-dust { animation: none; }
   .lyric-stage-text { transform: none; }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

@@ -53,6 +53,7 @@ export function EnvelopeCover({ guestName, open, note, onOpen }: EnvelopeCoverPr
 
       <div className="kawung-strip" style={{ top: 0 }} />
       <div className="kawung-strip" style={{ bottom: 0 }} />
+      <div className="paper-dust" aria-hidden="true" />
 
       <div className="absolute inset-x-0 text-center" style={{ top: "8.5%" }}>
         <p className="text-xs uppercase tracking-[0.2em] text-muted-ink">Undangan Pernikahan</p>
